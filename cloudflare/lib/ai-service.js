@@ -78,6 +78,8 @@ export const AI_PROMPTS = {
         'Write a short, high-converting WhatsApp/Instagram reseller caption for "{{name}}" (price {{price}}). Clear CTA to DM/order; no fake discounts.',
     order_support:
         'Summarize order #{{order_number}} status ({{status}}) politely in {{language}} and give the exact next step.',
+    review_reply:
+        'Reply warmly to a real customer product review on behalf of {{brand}} in {{language}} (max 2 short sentences). Be grateful for praise, empathetic for complaints, and never fabricate offers or refunds.',
 };
 
 export function buildAiPrompt(key, vars = {}) {

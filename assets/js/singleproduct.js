@@ -2020,7 +2020,36 @@
                     if (oldDots) oldDots.style.display = 'none';
                     var oldAvg = document.getElementById('pdpRevHeroAvg');
                     if (oldAvg) oldAvg.style.display = 'none';
+                    var oldAiSum = document.getElementById('pdpAiReviewSummary');
+                    if (oldAiSum) oldAiSum.style.display = 'none';
                     return;
+                }
+                // Wave 234: Compact AI summary card built strictly from REAL approved reviews (zero fake data)
+                var aiSum = data.ai_summary || null;
+                var aiSumEl = document.getElementById('pdpAiReviewSummary');
+                if (aiSum && Number(aiSum.total || 0) >= 1 && listEl.parentNode) {
+                    if (!aiSumEl) {
+                        aiSumEl = document.createElement('div');
+                        aiSumEl.id = 'pdpAiReviewSummary';
+                        aiSumEl.style.cssText = 'margin:0 0 10px;padding:10px 12px;border-radius:10px;background:linear-gradient(135deg,#fffaf0 0%,#f7eed9 100%);border:1px solid rgba(212,175,55,0.45);font-size:12px;color:#2b2316;';
+                        listEl.parentNode.insertBefore(aiSumEl, listEl);
+                    }
+                    var tagsHtml = Array.isArray(aiSum.highlights) && aiSum.highlights.length
+                        ? '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">' +
+                          aiSum.highlights.map(function (h) {
+                              return '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#fff;border:1px solid rgba(138,104,31,0.35);font-size:10.5px;font-weight:700;color:#5a4210;">✓ ' +
+                                  escRevHtml(h.label) + ' (' + Number(h.count || 0) + ')</span>';
+                          }).join('') + '</div>'
+                        : '';
+                    aiSumEl.style.display = 'block';
+                    aiSumEl.innerHTML =
+                        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:3px;">' +
+                        '<strong style="font-size:11px;letter-spacing:.03em;color:#8a681f;">✦ BUYER REVIEW SUMMARY</strong>' +
+                        '<span style="font-size:10.5px;color:#64748b;">' + Number(aiSum.verified_count || 0) + ' verified • ' + Number(aiSum.media_count || 0) + ' with photos/videos</span></div>' +
+                        '<div style="line-height:1.4;color:#1f2937;">' + escRevHtml(aiSum.summary_line || '') + '</div>' +
+                        tagsHtml;
+                } else if (aiSumEl) {
+                    aiSumEl.style.display = 'none';
                 }
                 // Update compact inline summary pill inside the reviews header row
                 var revHero = document.querySelector('#pdpReviewsSection .pdp-reviews-empty-hero');

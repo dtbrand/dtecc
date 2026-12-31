@@ -2146,6 +2146,9 @@
                                             esc(rev.id) +
                                             '">Approve</button> '
                                           : '') +
+                                      '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-rev-ai-reply="' +
+                                      esc(rev.id) +
+                                      '">AI Reply</button> ' +
                                       '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-rev-reply="' +
                                       esc(rev.id) +
                                       '">Reply</button> ' +
@@ -2178,7 +2181,9 @@
                             '<div style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#475569;">' +
                             '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="dtRevSelectAll"> Select all (' + revs.length + ')</label>' +
                             '<span id="dtRevSelCount" style="color:#8A681F;">0 selected</span></div>' +
-                            '<div style="display:flex;gap:6px;">' +
+                            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                            '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" id="dtRevAiScanBtn">AI Scan Spam</button>' +
+                            '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" id="dtRevAiInviteBtn">Send Review Invites</button>' +
                             '<button type="button" class="dt-btn dt-btn-gold dt-btn-sm" id="dtRevBulkApprove">Bulk Approve</button>' +
                             '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" id="dtRevBulkReject">Bulk Reject</button></div>';
                         revTblWrap.parentElement.insertBefore(revBar, revTblWrap);
@@ -2230,9 +2235,76 @@
                         };
                         var ba = document.getElementById('dtRevBulkApprove');
                         var br = document.getElementById('dtRevBulkReject');
+                        var bScan = document.getElementById('dtRevAiScanBtn');
+                        var bInv = document.getElementById('dtRevAiInviteBtn');
                         if (ba) ba.addEventListener('click', function () { runBulkRev('approve'); });
                         if (br) br.addEventListener('click', function () { runBulkRev('reject'); });
+                        if (bScan) bScan.addEventListener('click', function () {
+                            bScan.disabled = true;
+                            fetch('/api/reviews.php', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': revCsrf },
+                                body: JSON.stringify({ action: 'ai_moderate', auto_flag: true, csrf_token: revCsrf }),
+                            }).then(function (r) { return r.json(); }).then(function (d) {
+                                if (!d || d.success === false) {
+                                    if (typeof window.showToast === 'function') window.showToast((d && d.message) || 'AI scan failed.', 'error');
+                                    return;
+                                }
+                                if (typeof window.showToast === 'function') window.showToast('AI scanned ' + (d.scanned || 0) + ' reviews — flagged ' + (d.flagged_now || 0) + ' spam.', 'success');
+                                if (d.flagged_now > 0) window.location.reload();
+                            }).catch(function () {
+                                if (typeof window.showToast === 'function') window.showToast('Network error during AI scan.', 'error');
+                            }).finally(function () { bScan.disabled = false; });
+                        });
+                        if (bInv) bInv.addEventListener('click', function () {
+                            bInv.disabled = true;
+                            fetch('/api/reviews.php', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': revCsrf },
+                                body: JSON.stringify({ action: 'ai_queue_invites', days_after_delivery: 2, csrf_token: revCsrf }),
+                            }).then(function (r) { return r.json(); }).then(function (d) {
+                                if (!d || d.success === false) {
+                                    if (typeof window.showToast === 'function') window.showToast((d && d.message) || 'Could not queue invites.', 'error');
+                                    return;
+                                }
+                                if (typeof window.showToast === 'function') window.showToast('Queued ' + (d.queued || 0) + ' real buyer review invites (checked ' + (d.checked || 0) + ' delivered orders).', 'success');
+                            }).catch(function () {
+                                if (typeof window.showToast === 'function') window.showToast('Network error queueing review invites.', 'error');
+                            }).finally(function () { bInv.disabled = false; });
+                        });
                     }
+                    rvBody.querySelectorAll('[data-rev-ai-reply]').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            var rid = Number(btn.getAttribute('data-rev-ai-reply'));
+                            btn.disabled = true;
+                            fetch('/api/reviews.php', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': revCsrf },
+                                body: JSON.stringify({ action: 'ai_reply_draft', review_id: rid, language: 'hinglish', csrf_token: revCsrf }),
+                            }).then(function (r) { return r.json(); }).then(function (d) {
+                                if (!d || !d.success || !d.draft) {
+                                    if (typeof window.showToast === 'function') window.showToast((d && d.message) || 'Could not generate AI reply.', 'error');
+                                    return;
+                                }
+                                var edited = window.prompt('AI Draft (' + (d.source || 'template') + ') — edit & click OK to publish:', d.draft);
+                                if (!edited || !edited.trim()) return;
+                                return fetch('/api/reviews.php', {
+                                    method: 'POST',
+                                    credentials: 'same-origin',
+                                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': revCsrf },
+                                    body: JSON.stringify({ action: 'reply', review_id: rid, reply: edited.trim(), csrf_token: revCsrf }),
+                                }).then(function (r2) { return r2.json(); }).then(function (d2) {
+                                    if (d2 && d2.success) window.location.reload();
+                                    else if (typeof window.showToast === 'function') window.showToast((d2 && d2.message) || 'Reply publish failed.', 'error');
+                                });
+                            }).catch(function () {
+                                if (typeof window.showToast === 'function') window.showToast('Network error drafting reply.', 'error');
+                            }).finally(function () { btn.disabled = false; });
+                        });
+                    });
                     rvBody.querySelectorAll('[data-rev-mod]').forEach(function (btn) {
                         btn.addEventListener('click', function () {
                             var act = btn.getAttribute('data-rev-mod');

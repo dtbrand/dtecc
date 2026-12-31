@@ -13,6 +13,12 @@ import {
     toBase64Url,
 } from '../utils.js';
 import { deleteCloudObject, storeCloudObject } from '../storage.js';
+import {
+    analyzeReviewModeration,
+    generateAiReviewReply,
+    queuePostDeliveryReviewInvites,
+    summarizeApprovedReviews,
+} from '../review-ai.js';
 
 const REVIEW_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const REVIEW_VIDEO_MAX_BYTES = 25 * 1024 * 1024;
@@ -573,6 +579,7 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
             }
             const enriched = (rows.results || []).map((r) => enrichReviewRow(r, isAdminReq));
             let stats = null;
+            let aiSummary = null;
             if (isAdminReq) {
                 const stRow = await env.DB.prepare(
                     "SELECT COUNT(*) AS total, SUM(CASE WHEN LOWER(status)='pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN LOWER(status)='approved' THEN 1 ELSE 0 END) AS approved, SUM(CASE WHEN LOWER(status)='rejected' THEN 1 ELSE 0 END) AS rejected, SUM(CASE WHEN LOWER(status)='flagged' THEN 1 ELSE 0 END) AS flagged, SUM(CASE WHEN rating >= 5 THEN 1 ELSE 0 END) AS five_star, AVG(rating) AS avg_rating FROM reviews"
@@ -600,9 +607,10 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                     total: enriched.length,
                     avg_rating: avgVal,
                 };
+                aiSummary = summarizeApprovedReviews(enriched);
             }
             return jsonResponse(
-                { success: true, count: enriched.length, stats, reviews: enriched },
+                { success: true, count: enriched.length, stats, ai_summary: aiSummary, reviews: enriched },
                 200,
                 !session.isAdmin && request.method === 'GET'
                     ? { 'cache-control': 'private, max-age=30, stale-while-revalidate=120' }
@@ -714,6 +722,69 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                 size_bytes: bytes.length,
             });
         }
+        // Wave 234: Legitimate AI Review Automation endpoints (admin + CSRF guarded, zero fake reviews)
+        if (['ai_moderate', 'ai_reply_draft', 'ai_queue_invites'].includes(revAct)) {
+            const deny = requireAdmin(session, 'use AI review automation');
+            if (deny) return deny;
+            if (revAct === 'ai_moderate') {
+                const autoFlag = Boolean(body.auto_flag);
+                const rowsRes = await env.DB.prepare(
+                    "SELECT id, product_id, user_id, customer_name, rating, review_title, review_text, verified_buyer, status FROM reviews ORDER BY id DESC LIMIT 150"
+                )
+                    .all()
+                    .catch(() => ({ results: [] }));
+                const seen = new Set();
+                const report = [];
+                let flaggedNow = 0;
+                for (const row of rowsRes.results || []) {
+                    const res = analyzeReviewModeration(row, seen);
+                    report.push(res);
+                    if (autoFlag && res.risk_score >= 60 && String(row.status || '').toLowerCase() !== 'flagged' && String(row.status || '').toLowerCase() !== 'rejected') {
+                        await env.DB.prepare("UPDATE reviews SET status = 'flagged', rejection_reason = ? WHERE id = ?")
+                            .bind(`AI spam filter: ${res.signals.join(', ')}`, res.id)
+                            .run()
+                            .catch(() => null);
+                        await recalcProductRating(env, row.product_id);
+                        flaggedNow += 1;
+                    }
+                }
+                if (flaggedNow > 0) bumpCatalogCacheVersion();
+                return jsonResponse({
+                    success: true,
+                    scanned: report.length,
+                    flagged_count: report.filter((x) => x.risk_score >= 60).length,
+                    flagged_now: flaggedNow,
+                    results: report,
+                });
+            }
+            if (revAct === 'ai_reply_draft') {
+                const rid = Number(body.id || body.review_id || 0);
+                if (rid <= 0) return jsonResponse({ success: false, message: 'Review ID required.' }, 400);
+                const rev = await env.DB.prepare(
+                    'SELECT id, product_id, customer_name, rating, review_text FROM reviews WHERE id = ? LIMIT 1'
+                )
+                    .bind(rid)
+                    .first();
+                if (!rev) return jsonResponse({ success: false, message: 'Review not found.' }, 404);
+                const prod = await env.DB.prepare('SELECT title FROM products WHERE id = ? LIMIT 1')
+                    .bind(Number(rev.product_id || 0))
+                    .first()
+                    .catch(() => null);
+                const out = await generateAiReviewReply(env, rev, prod?.title || '', {
+                    language: String(body.language || 'hinglish'),
+                });
+                return jsonResponse({ success: true, id: rid, draft: out.draft, source: out.source });
+            }
+            if (revAct === 'ai_queue_invites') {
+                const days = Number(body.days_after_delivery ?? 2);
+                const res = await queuePostDeliveryReviewInvites(env, {
+                    daysAfterDelivery: days,
+                    limit: Math.min(40, Math.max(1, Number(body.limit || 20))),
+                    originUrl: String(env.ORIGIN_URL || 'https://dt.dt-brands.workers.dev'),
+                });
+                return jsonResponse({ success: true, ...res });
+            }
+        }
         if (
             ['approve', 'unpublish', 'reject', 'flag', 'reply', 'update_status', 'moderate', 'delete'].includes(revAct)
         ) {
@@ -807,10 +878,19 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
         const photosArr = parseSafeMediaList(body.photos || body.photos_json).slice(0, 5);
         const videosArr = parseSafeMediaList(body.videos || body.videos_json).slice(0, 2);
 
+        // Wave 234: Route high-risk spam submissions into 'pending' for AI moderation instead of publishing blindly
+        const spamCheck = analyzeReviewModeration({
+            user_id: userId,
+            review_title: safeTitle,
+            review_text: text,
+            verified_buyer: verifiedFlag,
+        });
         const createStatus =
             session.isAdmin && ['approved', 'pending', 'rejected'].includes(String(body.status || ''))
                 ? String(body.status)
-                : 'approved';
+                : spamCheck.risk_score >= 45
+                  ? 'pending'
+                  : 'approved';
         const verifiedFlag =
             session.isAdmin && body.verified_buyer !== undefined
                 ? Number(body.verified_buyer) === 1 || String(body.verified_buyer) === 'true'

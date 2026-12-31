@@ -8,6 +8,7 @@ import { routeApiRequest } from './lib/api-handlers.js';
 import { isDirectUpi, ownsPayment } from './lib/direct-upi.js';
 import { renderThemeHeadInjection, runScheduledAudit } from './lib/phase2-handlers.js';
 import { processQueuedNotifications } from './lib/routes/notifications.js';
+import { queuePostDeliveryReviewInvites } from './lib/review-ai.js';
 import { getStorageStatus, readCloudObject, readCloudObjectRange, sendTransactionalEmail } from './lib/storage.js';
 import {
     ADMIN_COOKIE,
@@ -626,7 +627,7 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
         ? bridgeHeadScript.replace(/<meta\s+name=["']csrf-token["'][^>]*>\s*/i, '')
         : bridgeHeadScript;
     html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${dedupedBridgeHead}`);
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf45"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf46"></script>`;
     html = injectBeforeLastTag(html, '</body>', bridgeTag);
 
     const htmlMs = Date.now() - htmlT0;
@@ -1985,7 +1986,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,
         '/assets/js/wholesale.js?v=lc17');
     html = html.replace(/\/assets\/js\/singleproduct\.js(?:\?[^"']*)?/g,
-        '/assets/js/singleproduct.js?v=pdp29');
+        '/assets/js/singleproduct.js?v=pdp30');
     html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-reels.js?v=v4k');
     html = html.replace(/\/assets\/js\/dt-footer-live\.js(?:\?[^"']*)?/g,
@@ -2703,6 +2704,11 @@ export default {
             (async () => {
                 await ensureRuntimeSchema(env);
                 await runScheduledAudit(env, controller?.cron ? `cron:${controller.cron}` : 'cron');
+                await queuePostDeliveryReviewInvites(env, {
+                    daysAfterDelivery: 2,
+                    limit: 15,
+                    originUrl: String(env.ORIGIN_URL || 'https://dt.dt-brands.workers.dev'),
+                }).catch(() => null);
                 await processQueuedNotifications(env, { limit: 20 }).catch(() => null);
             })()
         );
