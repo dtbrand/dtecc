@@ -392,6 +392,7 @@ foreach (['wholesale.php', 'retailer.php', 'reseller.php'] as $b2bPage) {
 
 // 5. DT-012/DT-013/DT-014/DT-054 static JS checks on Worker files
 $apiHandlersSrc = (string)file_get_contents(__DIR__ . '/../cloudflare/lib/api-handlers.js');
+$cartRouteSrc = (string)file_get_contents(__DIR__ . '/../cloudflare/lib/routes/storefront-cart.js');
 $workerSrc = (string)file_get_contents(__DIR__ . '/../cloudflare/worker.js');
 $utilsSrc = str_replace(["\r\n", "\r"], "\n", (string)file_get_contents(__DIR__ . '/../cloudflare/lib/utils.js'));
 p11_assert(
@@ -402,8 +403,8 @@ p11_assert(
     'DT-012: Worker validateAndPriceCartOrOrderItems enforces Full Set & MCQ assortment integrity'
 );
 p11_assert(
-    strpos($apiHandlersSrc, "action === 'merge'") !== false
-    && strpos($apiHandlersSrc, "INSERT INTO cart_items") !== false,
+    strpos($cartRouteSrc, "action === 'merge'") !== false
+    && strpos($cartRouteSrc, "INSERT INTO cart_items") !== false,
     'DT-013: Worker /api/cart.php implements full cart_items CRUD persistence'
 );
 p11_assert(
