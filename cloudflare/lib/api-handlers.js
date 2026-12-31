@@ -1535,6 +1535,8 @@ async function verifyAdminCsrf(request, url, env, session) {
                 'verify_otp',
                 'google_login',
                 'firebase_phone_verify',
+                'msg91_widget_config',
+                'msg91_widget_verify',
                 'admin_login',
                 'admin_setup',
                 'verify_personal_link',

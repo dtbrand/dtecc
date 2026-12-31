@@ -1959,6 +1959,9 @@ ${pdpBootstrapLines}
     } else {
         html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd19');
     }
+    if ((templateName === 'account.html' || templateName === 'checkout.html') && !html.includes('dt-msg91-otp.js')) {
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-msg91-otp.js?v=m91_1" defer></script>');
+    }
     if (isSavedView) {
         html = injectBeforeFirstTag(
             html,

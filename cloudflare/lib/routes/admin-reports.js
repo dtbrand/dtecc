@@ -1564,7 +1564,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
             email: ['host', 'port', 'encryption', 'username', 'password', 'from_email', 'from_name', 'secret_ref'],
             resend_email: ['api_key', 'from_email', 'from_name', 'mode'],
             sms: ['api_key', 'auth_key', 'sender_id', 'dlt_entity_id', 'template_id', 'route', 'secret_ref'],
-            msg91_sms: ['auth_key', 'template_id', 'sender_id', 'dlt_entity_id', 'mode'],
+            msg91_sms: ['auth_key', 'template_id', 'sender_id', 'dlt_entity_id', 'widget_id', 'widget_token_auth', 'mode'],
             fast2sms: ['api_key', 'sender_id', 'template_id', 'route', 'mode'],
             google_oauth: ['client_id', 'redirect_uri', 'mode'],
             firebase_auth: ['web_api_key', 'auth_domain', 'project_id', 'mode'],

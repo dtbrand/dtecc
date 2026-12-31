@@ -676,6 +676,106 @@ async function handleAuth(request, url, env, session) {
         });
     }
 
+    if (action === 'msg91_widget_config') {
+        const msg91Db = await resolveIntegrationConfig(env, ['msg91_sms', 'sms']);
+        const widgetId = String(env.MSG91_WIDGET_ID || msg91Db.widget_id || '').trim();
+        const tokenAuth = String(env.MSG91_WIDGET_TOKEN_AUTH || msg91Db.widget_token_auth || '').trim();
+        const serverVerifyReady = Boolean(String(env.MSG91_AUTH_KEY || msg91Db.auth_key || msg91Db.api_key || '').trim());
+        return jsonResponse({
+            success: true,
+            configured: Boolean(widgetId && tokenAuth),
+            server_verify_ready: serverVerifyReady,
+            widget_id: widgetId && tokenAuth ? widgetId : '',
+            token_auth: widgetId && tokenAuth ? tokenAuth : '',
+        });
+    }
+
+    if (action === 'msg91_widget_verify') {
+        if (request.method !== 'POST') {
+            return jsonResponse({ success: false, message: 'POST method required.' }, 405);
+        }
+        const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+        const rl = await checkRateLimit(env, `msg91_widget_verify:${ip}`, 15, 600);
+        if (rl.limited) {
+            return jsonResponse(
+                { success: false, rate_limited: true, message: `Too many verification attempts. Wait ${rl.retryAfter}s.` },
+                429
+            );
+        }
+        const msg91Db = await resolveIntegrationConfig(env, ['msg91_sms', 'sms']);
+        const authKey = String(env.MSG91_AUTH_KEY || msg91Db.auth_key || msg91Db.api_key || '').trim();
+        if (!authKey) {
+            return jsonResponse(
+                {
+                    success: false,
+                    status: 'unconfigured',
+                    message: 'Set MSG91_AUTH_KEY in Cloudflare Worker Secrets (or Admin Integrations -> MSG91 SMS) to verify OTP tokens server-side.',
+                },
+                422
+            );
+        }
+        const accessToken = String(body.access_token || body.accessToken || body['access-token'] || body.token || '').trim();
+        if (!accessToken || accessToken.length < 8) {
+            return jsonResponse({ success: false, message: 'MSG91 OTP access token is required.' }, 400);
+        }
+        let verifyResp = null;
+        let verifyData = {};
+        try {
+            verifyResp = await fetch('https://control.msg91.com/api/v5/widget/verifyAccessToken', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', accept: 'application/json' },
+                body: JSON.stringify({ authkey: authKey, 'access-token': accessToken }),
+                signal: AbortSignal.timeout(8000),
+            });
+            verifyData = await verifyResp.json().catch(() => ({}));
+        } catch {
+            return jsonResponse({ success: false, message: 'Could not reach MSG91 verification service right now.' }, 502);
+        }
+        const typeStr = String(verifyData?.type || '').toLowerCase();
+        if (!verifyResp.ok || (typeStr && typeStr !== 'success')) {
+            return jsonResponse(
+                {
+                    success: false,
+                    message: String(verifyData?.message || 'MSG91 OTP token verification failed.'),
+                },
+                401
+            );
+        }
+        const rawMsg = String(verifyData?.message || verifyData?.data?.identifier || body.identifier || '').trim();
+        const isEmail = rawMsg.includes('@');
+        const verifiedPhone = isEmail ? '' : rawMsg;
+        const phone10 = isEmail ? '' : normalizePhone10(verifiedPhone);
+        const verifiedEmail = isEmail ? rawMsg.toLowerCase() : '';
+        const identity = isEmail ? verifiedEmail : phone10 || verifiedPhone;
+        if (!identity) {
+            return jsonResponse({ success: false, message: 'MSG91 verified token did not return a valid mobile/email.' }, 401);
+        }
+        const secret = await getSigningSecret(env);
+        const verificationToken = await signToken(
+            {
+                verified: true,
+                channel: isEmail ? 'msg91_email' : 'msg91_sms',
+                identity,
+                phone: verifiedPhone,
+                email: verifiedEmail,
+                exp: Date.now() + 900000,
+            },
+            secret
+        );
+        return jsonResponse({
+            success: true,
+            verified: true,
+            provider: 'msg91_widget',
+            channel: isEmail ? 'email' : 'sms',
+            phone: verifiedPhone,
+            phone10,
+            email: verifiedEmail,
+            sent_to: maskNotificationRecipient(isEmail ? 'email' : 'sms', identity),
+            verification_token: verificationToken,
+            message: 'OTP verified securely via MSG91.',
+        });
+    }
+
     if (action === 'send_otp') {
         const channel = String(body.channel || (String(body.identity || '').includes('@') ? 'email' : 'sms'))
             .trim()
