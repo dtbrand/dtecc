@@ -306,13 +306,17 @@ await test('scaling/resilience: memRateLimit bounds map size & notifications cap
     assert.ok(b.retryAfter > 0);
 });
 
-// 13. Wave 226 Frame-1 header anti-FOUC & dt-shared-shop-header.css <head> promotion
-await test('anti-FOUC (W226): header right-side/AI launcher guarded on Frame 1 & menu drawer safe', () => {
+// 13. Wave 226+227 Frame-1 header, AI drawer, checkout overlay anti-FOUC & <head> promotion
+await test('anti-FOUC (W226/W227): header right-side, AI drawer, checkout overlays guarded & menu drawer safe', () => {
     const wSrc = fs.readFileSync('cloudflare/worker.js', 'utf8');
     assert.ok(!wSrc.includes('#homeMenuDrawer:not('), 'Wave 207 menu drawer fix preserved');
     assert.ok(wSrc.includes('.header-account-wrap:not(:hover):not(:focus-within) .header-account-dropdown'), 'dropdown hidden pre-hover');
     assert.ok(wSrc.includes('.mobile-full-search-bar'), 'mobile search bar hidden Frame 1');
     assert.ok(wSrc.includes('.mobile-search-suggestions-dropdown'), 'mobile suggestions hidden Frame 1');
+    assert.ok(wSrc.includes('.dt-ai-drawer:not(.is-open)'), 'AI drawer hidden Frame 1');
+    assert.ok(wSrc.includes('.checkout-backdrop:not(.active)'), 'checkout backdrop hidden Frame 1');
+    assert.ok(wSrc.includes('.co-upi-modal-overlay:not(.active)'), 'UPI overlay hidden Frame 1');
+    assert.ok(wSrc.includes('.co-success-overlay:not(.active)'), 'success overlay hidden Frame 1');
     assert.ok(wSrc.includes('@media(max-width:767px){.header-account-wrap,#wishlistBtn,.search-amazon-bar{display:none!important;}}'), 'mobile right-side icons match final CSS');
     assert.ok(wSrc.includes('.dt-ai-launcher{position:fixed;'), 'AI launcher positioned Frame 1');
     assert.ok(wSrc.includes('promotedHeaderCss'), 'dt-shared-shop-header.css promoted into <head>');

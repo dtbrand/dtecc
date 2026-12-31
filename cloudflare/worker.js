@@ -1827,6 +1827,10 @@ ${pdpBootstrapLines}
             '#homeMenuDrawerBackdrop:not(.open):not(.active){position:fixed!important;inset:0!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}' +
             '#productDetailsModal:not(.active),' +
             '#reelsModalOverlay:not(.open):not(.active),' +
+            '.dt-ai-drawer:not(.is-open),' +
+            '.checkout-backdrop:not(.active),' +
+            '.co-upi-modal-overlay:not(.active),' +
+            '.co-success-overlay:not(.active),' +
             '.ws-modal-overlay:not(.active),' +
             '.dt-bk-overlay:not(.active),' +
             '#dtIndiaStatePickerSheet:not(.active){display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}' +
