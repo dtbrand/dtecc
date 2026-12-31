@@ -129,13 +129,18 @@
                 if (/^(?:\/(?!\/)|https?:\/\/)/i.test(s)) return s;
                 return '/assets/images/no-image.svg';
             };
+            var pickWdImg = function(p) {
+                if (!p || typeof p !== 'object') return '/assets/images/no-image.svg';
+                var first = Array.isArray(p.images) && p.images.length ? (typeof p.images[0] === 'string' ? p.images[0] : (p.images[0] && (p.images[0].url || p.images[0].src))) : '';
+                return safeWdImg(p.image || p.primary_image || first || p.img || p.thumbnail || '');
+            };
             var sliderCardsHtml = fullList.map(function(p) {
-                var imgSrc = safeWdImg(p.image || p.img);
+                var imgSrc = pickWdImg(p);
                 var safeName = escWd(p.name || 'Ethnic Wear');
                 var safePid = parseInt(p.id, 10) || 0;
                 return '<div class="wd-rec-card">' +
                     '<a href="/product.php?id=' + safePid + '" class="wd-rec-img-wrap" style="text-decoration:none;">' +
-                        '<img src="' + escWd(imgSrc) + '" alt="' + escWd(p.name || 'Ethnic Saree') + '" class="wd-rec-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
+                        '<img src="' + escWd(imgSrc) + '" alt="' + escWd(p.name || 'Ethnic Saree') + '" class="wd-rec-img" loading="eager" decoding="async" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
                     '</a>' +
                     '<h5 class="wd-rec-title"><a href="/product.php?id=' + safePid + '" style="color:inherit;text-decoration:none;">' + safeName + '</a></h5>' +
                     '<div class="wd-rec-price-row">' +
@@ -208,7 +213,8 @@
                 return '/assets/images/no-image.svg';
             };
             items.forEach(function(item, idx) {
-                var imgUrl = safeWdItemImg(item.image);
+                var firstArr = Array.isArray(item.images) && item.images.length ? (typeof item.images[0] === 'string' ? item.images[0] : (item.images[0] && (item.images[0].url || item.images[0].src))) : '';
+                var imgUrl = safeWdItemImg(item.image || item.primary_image || firstArr || item.img || item.thumbnail || '');
                 var safeItemName = escWdItem(item.name || 'Ethnic Wear');
                 var safeItemId = parseInt(item.id, 10) || 0;
                 var metaParts = [escWdItem(item.category || 'Ethnic Wear')];
@@ -216,7 +222,7 @@
                 if (item.color) metaParts.push(escWdItem(item.color));
 
                 html += '<div class="wd-item" data-index="' + idx + '">' +
-                    '<a href="/product.php?id=' + safeItemId + '"><img src="' + escWdItem(imgUrl) + '" alt="' + safeItemName + '" class="wd-item-img" decoding="async" loading="lazy" /></a>' +
+                    '<a href="/product.php?id=' + safeItemId + '"><img src="' + escWdItem(imgUrl) + '" alt="' + safeItemName + '" class="wd-item-img" decoding="async" loading="eager" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" /></a>' +
                     '<div class="wd-item-info">' +
                         '<h4 class="wd-item-title"><a href="/product.php?id=' + safeItemId + '" style="color:inherit;text-decoration:none;">' + safeItemName + '</a></h4>' +
                         '<span class="wd-item-meta">' + metaParts.join(' &bull; ') + '</span>' +

@@ -19,6 +19,7 @@ across both PHP/MySQL (Hostinger) and Cloudflare Workers/D1 from one canonical c
 │   ├── lib/
 │   │   ├── ai-service.js      # Reusable AI prompts, provider allowlist & LLM caller
 │   │   ├── theme-sanitize.js  # Theme tokens, sections & CSS sanitizer
+│   │   ├── invoice-pdf.js     # Zero-dep PDF-1.4 GST Tax Invoice generator
 │   │   ├── api-handlers.js    # Canonical D1 REST router & CSRF guard
 │   │   ├── phase2-handlers.js # AI Command Center, WhatsApp CRM & Auto-Audit
 │   │   ├── direct-upi.js      # Strict bank-match Direct UPI engine
