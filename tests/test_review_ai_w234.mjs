@@ -129,6 +129,65 @@ test('pricing-reviews.js, worker.js cron, extended.js & singleproduct.js wire Wa
     assert.ok(sp.includes('pdpAiReviewSummary') && sp.includes('dtRevAiAssistBox') && sp.includes('dtRevAiSuggestBtn'));
 });
 
+import { handlePricingReviewsRoutes } from '../cloudflare/lib/routes/pricing-reviews.js';
+
+test('POST /api/reviews.php submits review cleanly (regression guard for Wave 237 TDZ bug)', async () => {
+    const inserted = [];
+    const env = {
+        DB: {
+            prepare(sql) {
+                return {
+                    bind(...args) {
+                        return {
+                            async run() {
+                                if (sql.includes('INSERT INTO reviews')) inserted.push(args);
+                                return { meta: { last_row_id: 42 } };
+                            },
+                            async first() {
+                                return { cnt: 1, avg_r: 5 };
+                            },
+                            async all() {
+                                return { results: [] };
+                            },
+                        };
+                    },
+                };
+            },
+        },
+    };
+    const req = new Request('https://dt.test/api/reviews.php', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+            action: 'submit',
+            product_id: 19,
+            name: 'Ramya',
+            city: 'Bangalore',
+            rating: 5,
+            review_title: 'Mast quality aur finish',
+            review_text: 'South Silk Wedding Saree bahut achha laga. Fabric feel aur finishing photo jaisi hi hai.',
+            photos: [],
+            videos: [],
+        }),
+    });
+    const res = await handlePricingReviewsRoutes(
+        req,
+        new URL(req.url),
+        env,
+        { isAdmin: false, user: null },
+        '/api/reviews.php',
+        { requireAdmin: () => null }
+    );
+    const data = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(data.success, true);
+    assert.equal(data.id, 42);
+    assert.equal(data.status, 'approved');
+    assert.equal(inserted.length, 1);
+    assert.equal(inserted[0][2], 'Ramya');
+    assert.equal(inserted[0][5], 'Bangalore');
+});
+
 test('buildBuyerReviewSuggestion drafts honest editable review for positive & negative ratings', () => {
     const pos = buildBuyerReviewSuggestion({
         productTitle: 'South Silk Wedding Saree',

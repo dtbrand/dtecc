@@ -908,7 +908,18 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
         const photosArr = parseSafeMediaList(body.photos || body.photos_json).slice(0, 5);
         const videosArr = parseSafeMediaList(body.videos || body.videos_json).slice(0, 2);
 
-        // Wave 234: Route high-risk spam submissions into 'pending' for AI moderation instead of publishing blindly
+        const verifiedFlag =
+            session.isAdmin && body.verified_buyer !== undefined
+                ? Number(body.verified_buyer) === 1 || String(body.verified_buyer) === 'true'
+                    ? 1
+                    : 0
+                : userId > 0 || session.isAdmin
+                  ? 1
+                  : 0;
+        const ratingVal = Math.min(5, Math.max(1, Math.round(Number(body.rating || 5))));
+        const safeTitle = String(body.review_title || body.title || '').trim().slice(0, 150);
+
+        // Wave 234/237: Route high-risk spam submissions into 'pending' for AI moderation instead of publishing blindly
         const spamCheck = analyzeReviewModeration({
             user_id: userId,
             review_title: safeTitle,
@@ -921,16 +932,6 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                 : spamCheck.risk_score >= 45
                   ? 'pending'
                   : 'approved';
-        const verifiedFlag =
-            session.isAdmin && body.verified_buyer !== undefined
-                ? Number(body.verified_buyer) === 1 || String(body.verified_buyer) === 'true'
-                    ? 1
-                    : 0
-                : userId > 0 || session.isAdmin
-                  ? 1
-                  : 0;
-        const ratingVal = Math.min(5, Math.max(1, Math.round(Number(body.rating || 5))));
-        const safeTitle = String(body.review_title || body.title || '').trim().slice(0, 150);
         const runReviewInsert = async () =>
             env.DB.prepare(
                 'INSERT INTO reviews (product_id, user_id, customer_name, customer_email, customer_phone, city, rating, review_title, review_text, photos_json, videos_json, verified_buyer, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
