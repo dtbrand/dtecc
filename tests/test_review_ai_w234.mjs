@@ -124,5 +124,6 @@ test('pricing-reviews.js, worker.js cron, extended.js & singleproduct.js wire Wa
     assert.ok(pr.includes('ai_moderate') && pr.includes('ai_reply_draft') && pr.includes('ai_queue_invites') && pr.includes('ai_summary'));
     assert.ok(wk.includes('queuePostDeliveryReviewInvites'));
     assert.ok(ex.includes('dtRevAiScanBtn') && ex.includes('dtRevAiInviteBtn') && ex.includes('data-rev-ai-reply'));
+    assert.ok(!ex.includes("revs.length > 0 && !document.getElementById('dtRevBulkBar')"), 'Wave 235: AI toolbar visible even when 0 reviews exist');
     assert.ok(sp.includes('pdpAiReviewSummary'));
 });

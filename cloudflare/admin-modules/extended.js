@@ -2173,42 +2173,51 @@
                             document.querySelector('meta[name="csrf-token"]').getAttribute('content')) ||
                         '';
                     var revTblWrap = rvBody.closest('.adm-table-responsive') || rvBody.closest('table');
-                    if (revTblWrap && revTblWrap.parentElement && revs.length > 0 && !document.getElementById('dtRevBulkBar')) {
+                    if (revTblWrap && revTblWrap.parentElement && !document.getElementById('dtRevBulkBar')) {
+                        var hasRevs = revs.length > 0;
                         var revBar = document.createElement('div');
                         revBar.id = 'dtRevBulkBar';
                         revBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px;border-bottom:1px solid #EAE5D9;background:#FAF8F4;';
                         revBar.innerHTML =
                             '<div style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#475569;">' +
-                            '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="dtRevSelectAll"> Select all (' + revs.length + ')</label>' +
-                            '<span id="dtRevSelCount" style="color:#8A681F;">0 selected</span></div>' +
+                            (hasRevs
+                                ? '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="dtRevSelectAll"> Select all (' + revs.length + ')</label>' +
+                                  '<span id="dtRevSelCount" style="color:#8A681F;">0 selected</span>'
+                                : '<span style="color:#8A681F;">✦ AI Review Automation (Daily Cron Active)</span>') +
+                            '</div>' +
                             '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
                             '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" id="dtRevAiScanBtn">AI Scan Spam</button>' +
-                            '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" id="dtRevAiInviteBtn">Send Review Invites</button>' +
-                            '<button type="button" class="dt-btn dt-btn-gold dt-btn-sm" id="dtRevBulkApprove">Bulk Approve</button>' +
-                            '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" id="dtRevBulkReject">Bulk Reject</button></div>';
+                            '<button type="button" class="dt-btn dt-btn-gold dt-btn-sm" id="dtRevAiInviteBtn">Send Review Invites</button>' +
+                            (hasRevs
+                                ? '<button type="button" class="dt-btn dt-btn-gold dt-btn-sm" id="dtRevBulkApprove">Bulk Approve</button>' +
+                                  '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" id="dtRevBulkReject">Bulk Reject</button>'
+                                : '') +
+                            '</div>';
                         revTblWrap.parentElement.insertBefore(revBar, revTblWrap);
-                        rvBody.querySelectorAll('tr').forEach(function (tr, idx) {
-                            var revItem = revs[idx];
-                            if (!revItem || !tr.firstElementChild) return;
-                            var cb = document.createElement('input');
-                            cb.type = 'checkbox';
-                            cb.className = 'dt-rev-chk';
-                            cb.value = String(revItem.id);
-                            cb.style.cssText = 'margin-right:6px;vertical-align:middle;';
-                            tr.firstElementChild.insertBefore(cb, tr.firstElementChild.firstChild);
-                        });
-                        var syncRevCount = function () {
-                            var n = rvBody.querySelectorAll('.dt-rev-chk:checked').length;
-                            var sc = document.getElementById('dtRevSelCount');
-                            if (sc) sc.textContent = n + ' selected';
-                        };
-                        rvBody.addEventListener('change', syncRevCount);
-                        var selAll = document.getElementById('dtRevSelectAll');
-                        if (selAll) {
-                            selAll.addEventListener('change', function () {
-                                rvBody.querySelectorAll('.dt-rev-chk').forEach(function (c) { c.checked = selAll.checked; });
-                                syncRevCount();
+                        if (hasRevs) {
+                            rvBody.querySelectorAll('tr').forEach(function (tr, idx) {
+                                var revItem = revs[idx];
+                                if (!revItem || !tr.firstElementChild) return;
+                                var cb = document.createElement('input');
+                                cb.type = 'checkbox';
+                                cb.className = 'dt-rev-chk';
+                                cb.value = String(revItem.id);
+                                cb.style.cssText = 'margin-right:6px;vertical-align:middle;';
+                                tr.firstElementChild.insertBefore(cb, tr.firstElementChild.firstChild);
                             });
+                            var syncRevCount = function () {
+                                var n = rvBody.querySelectorAll('.dt-rev-chk:checked').length;
+                                var sc = document.getElementById('dtRevSelCount');
+                                if (sc) sc.textContent = n + ' selected';
+                            };
+                            rvBody.addEventListener('change', syncRevCount);
+                            var selAll = document.getElementById('dtRevSelectAll');
+                            if (selAll) {
+                                selAll.addEventListener('change', function () {
+                                    rvBody.querySelectorAll('.dt-rev-chk').forEach(function (c) { c.checked = selAll.checked; });
+                                    syncRevCount();
+                                });
+                            }
                         }
                         var runBulkRev = function (bulkAct) {
                             var ids = Array.from(rvBody.querySelectorAll('.dt-rev-chk:checked')).map(function (c) { return Number(c.value); }).filter(Boolean);
