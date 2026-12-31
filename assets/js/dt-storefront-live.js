@@ -70,8 +70,13 @@
         if (sliderWrap.dataset.dtHeroKey === heroKey) {
             return;
         }
-        // Skip DOM teardown when Worker Edge SSR already rendered these exact slides
-        if (!sliderWrap.dataset.dtHeroKey && window.DT_SSR_LIVE_CONTENT && Array.isArray(window.DT_SSR_LIVE_CONTENT.banners)) {
+        // Skip DOM teardown ONLY when Worker Edge SSR actually rendered these exact slides (data-dt-ssr-hero="1")
+        if (
+            !sliderWrap.dataset.dtHeroKey &&
+            sliderWrap.getAttribute('data-dt-ssr-hero') === '1' &&
+            window.DT_SSR_LIVE_CONTENT &&
+            Array.isArray(window.DT_SSR_LIVE_CONTENT.banners)
+        ) {
             var ssrKey = window.DT_SSR_LIVE_CONTENT.banners
                 .filter(function (b) {
                     var p = String(b.placement || 'hero').toLowerCase();

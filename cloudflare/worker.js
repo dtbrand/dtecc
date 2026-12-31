@@ -1645,7 +1645,7 @@ ${pdpBootstrapLines}
                 () => `window.totalSlidesCount = ${Math.max(1, pdpImgs.length)};`
             )
             .replace(
-                /<div class="pdp-slider-track" id="pdpSliderTrack">[\s\S]*?<\/div>\s*(?=<!--\s*3D Luxury|<!--\s*Slide Index|<div class="pdp-slide-counter")/i,
+                /<div class="pdp-slider-track" id="pdpSliderTrack">[\s\S]*?<\/div>\s*(?=<div class="pdp-slide-counter")/i,
                 () => `<div class="pdp-slider-track" id="pdpSliderTrack">${pdpHeroSlidesHtml}</div>\n`
             )
             .replace(
@@ -1758,10 +1758,18 @@ ${pdpBootstrapLines}
                             `<div class="coyu-indicator-bar${idx === 0 ? ' active' : ''}" data-index="${idx}"><div class="coyu-indicator-fill"></div></div>`
                     )
                     .join('');
+                const prevHtml = html;
                 html = html.replace(
-                    /<div class="coyu-video-track">[\s\S]*?(?=<!--\s*Desktop Prev)/i,
-                    () => `<div class="coyu-video-track">${trackHtml}</div>\n                `
+                    /<div class="coyu-video-track">[\s\S]*?(?=<button\b[^>]*class=["'][^"']*coyu-slider-arrow\b)/i,
+                    () => `<div class="coyu-video-track">${trackHtml}</div>`
                 );
+                const heroSsrReplaced = html !== prevHtml;
+                if (heroSsrReplaced) {
+                    html = html.replace(
+                        /(<div\b[^>]*id="coyuHeroVideoSlider"[^>]*)(>)/i,
+                        '$1 data-dt-ssr-hero="1"$2'
+                    );
+                }
                 html = html.replace(
                     /<div class="coyu-slider-indicators">[\s\S]*?<\/div>(?=\s*<\/div>\s*<\/div>\s*<\/section>)/i,
                     () => `<div class="coyu-slider-indicators">${indHtml}</div>`
@@ -1955,9 +1963,9 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/css\/dt-shared-reels\.css(?:\?[^"']*)?/g,
         '/assets/css/dt-shared-reels.css?v=v4c');
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd19" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd20" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd19');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd20');
     }
     if ((templateName === 'account.html' || templateName === 'checkout.html') && !html.includes('dt-msg91-otp.js')) {
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-msg91-otp.js?v=m91_1" defer></script>');
