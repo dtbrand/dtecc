@@ -26,6 +26,8 @@ import {
     storeCloudObject,
 } from '../storage.js';
 
+let _mediaDedupeColsEnsured = false;
+
 export async function handleMediaStorageRoutes(request, url, env, session, path, deps) {
     const { requireAdmin } = deps;
     return handleMediaAndStorage(request, url, env, session, path);
@@ -94,12 +96,14 @@ async function handleMediaAndStorage(request, url, env, session, path) {
     }
 
     async function ensureMediaDedupeColumns() {
+        if (_mediaDedupeColsEnsured) return;
         for (const col of [
             "ALTER TABLE media_files ADD COLUMN content_hash TEXT DEFAULT ''",
             "ALTER TABLE media_files ADD COLUMN visual_hash TEXT DEFAULT ''",
         ]) {
             await env.DB.prepare(col).run().catch(() => null);
         }
+        _mediaDedupeColsEnsured = true;
     }
 
     async function computeSha256Hex(bytes) {

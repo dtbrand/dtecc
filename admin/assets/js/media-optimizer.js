@@ -21,10 +21,10 @@
     var MAX_VIDEO_COMPRESS_BYTES = 60 * 1024 * 1024; // Hardware-friendly client compression cap (60 MB)
     var MAX_VIDEO_COMPRESS_SECONDS = 180; // Up to 3 min reels/product showcases
     var CHUNK_THRESHOLD_BYTES = 8 * 1024 * 1024; // Switch to parallel chunked upload above 8 MB
-    var DEFAULT_CHUNK_SIZE = 6 * 1024 * 1024; // 6 MiB chunks (matches Worker KV_CHUNK_BYTES)
-    var DEFAULT_CONCURRENCY = 4; // Fast parallel chunk workers for HD videos on Wi-Fi / 4G / 5G
-    var DEFAULT_BATCH_CONCURRENCY = 3; // Simultaneous files/videos in dtSmartUploadBatch
-    var MAX_CHUNK_RETRIES = 3;
+    var DEFAULT_CHUNK_SIZE = 4 * 1024 * 1024; // 4 MiB chunks: fast mobile uplink, Range 206 seek & safe Worker RAM
+    var DEFAULT_CONCURRENCY = 3; // Balanced parallel chunks per video (3×4MB = 12MB peak in-flight)
+    var DEFAULT_BATCH_CONCURRENCY = 2; // 2 simultaneous videos (2×3×4MB = 24MB safe under CF 128MB limit)
+    var MAX_CHUNK_RETRIES = 4;
 
     function resolveAdaptiveConcurrency(explicitVal, fallback, maxCap) {
         var cap = Number(maxCap || 6);
@@ -50,15 +50,17 @@
         return st >= 400 && st < 500 && st !== 408 && st !== 429;
     }
 
-    async function fetchJsonWithRetry(url, fetchOpts, maxRetries) {
-        var retries = Math.max(1, Number(maxRetries || 3));
+    async function fetchJsonWithRetry(url, fetchOpts, maxRetries, stepLabel) {
+        var retries = Math.max(1, Number(maxRetries || 4));
+        var label = stepLabel || 'Upload request';
         var lastErr = null;
         for (var attempt = 1; attempt <= retries; attempt++) {
             try {
                 var res = await fetch(url, fetchOpts);
                 var data = await res.json().catch(function () { return {}; });
                 if (!res.ok) {
-                    var httpErr = new Error((data && data.message) || ('Request failed (HTTP ' + res.status + ')'));
+                    var msg = (data && data.message) || (res.status === 503 ? label + ' server busy (HTTP 503). Please retry.' : label + ' failed (HTTP ' + res.status + ')');
+                    var httpErr = new Error(msg);
                     httpErr.status = res.status;
                     httpErr.data = data;
                     throw httpErr;
@@ -67,10 +69,13 @@
             } catch (err) {
                 lastErr = err;
                 if (attempt >= retries || isNonRetryableError(err)) throw err;
-                await new Promise(function (r) { setTimeout(r, 400 * attempt * attempt); });
+                var st = Number((err && err.status) || 0);
+                var baseDelay = st === 503 || st === 502 || st === 504 || st === 429 ? 700 : 400;
+                var jitter = Math.floor(Math.random() * 250);
+                await new Promise(function (r) { setTimeout(r, baseDelay * attempt * attempt + jitter); });
             }
         }
-        throw lastErr || new Error('Network request failed.');
+        throw lastErr || new Error(label + ' failed.');
     }
 
     function getCsrfToken() {
@@ -944,7 +949,8 @@
                     content_hash: contentHash || undefined,
                 }),
             },
-            MAX_CHUNK_RETRIES
+            MAX_CHUNK_RETRIES,
+            'Upload init'
         );
         var initRes = initOutcome.res;
         var initData = initOutcome.data;
@@ -1032,7 +1038,8 @@
                     headers: headers,
                     body: JSON.stringify({ upload_id: uploadId, content_hash: contentHash || undefined }),
                 },
-                MAX_CHUNK_RETRIES
+                MAX_CHUNK_RETRIES,
+                'Upload finalize'
             );
             var completeRes = completeOutcome.res;
             var completeData = completeOutcome.data;

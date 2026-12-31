@@ -338,22 +338,26 @@ await test('video quality (W228): real-HD 1080p/3.2Mbps presets, 30fps, 128kbps 
     assert.ok(optSrc.includes('128000') && deepSrc.includes('128000'), 'crisp 128kbps audio');
 });
 
-// 15. Wave 229 fast parallel multi-video upload pipeline (no 1× real-time block, bounded batch pool, parallel KV finalize)
-await test('video upload speed (W229): parallel chunks, dtSmartUploadBatch pool, instant HD stream & parallel finalize', async () => {
+// 15. Wave 229+231 fast parallel multi-video upload pipeline (zero-copy KV finalize, no 503 OOM, retry card on failure)
+await test('video upload speed & stability (W229/W231): 4MB chunks, zero-copy finalize, dtSmartUploadBatch & retry card', async () => {
     const optSrc = fs.readFileSync('admin/assets/js/media-optimizer.js', 'utf8');
     const pgSrc = fs.readFileSync('admin/products/assets/js/product-gallery.js', 'utf8');
     const storageSrc = fs.readFileSync('cloudflare/lib/storage.js', 'utf8');
     const msSrc = fs.readFileSync('cloudflare/lib/routes/media-storage.js', 'utf8');
-    assert.ok(optSrc.includes('DEFAULT_CONCURRENCY = 4'), 'parallel chunk concurrency upgraded to 4');
-    assert.ok(optSrc.includes('DEFAULT_BATCH_CONCURRENCY = 3'), 'multi-video batch concurrency is 3');
+    assert.ok(optSrc.includes('DEFAULT_CHUNK_SIZE = 4 * 1024 * 1024'), '4MB chunks keep Worker RAM safe & speed up mobile uplink');
+    assert.ok(optSrc.includes('DEFAULT_CONCURRENCY = 3'), 'parallel chunk concurrency is Worker-safe 3');
+    assert.ok(optSrc.includes('DEFAULT_BATCH_CONCURRENCY = 2'), 'default multi-video batch concurrency is 2 (2x3x4MB = 24MB)');
     assert.ok(optSrc.includes('MAX_CLIENT_SHA256_BYTES = 16 * 1024 * 1024'), 'pre-hash capped at 16MB for instant start');
     assert.ok(optSrc.includes('shouldCompressVideoInline = isVid && Boolean(cfg.compressVideo'), 'videos stream immediately without blocking 1x real-time encode');
     assert.ok(optSrc.includes('window.dtSmartUploadBatch'), 'shared dtSmartUploadBatch helper present');
+    assert.ok(optSrc.includes("'Upload init'") && optSrc.includes("'Upload finalize'"), 'step-specific error diagnostics enabled');
     assert.ok(pgSrc.includes('dtSmartUploadMedia') && pgSrc.includes('dtSmartUploadBatch'), 'product-gallery uses fast chunked batch uploader');
+    assert.ok(pgSrc.includes('dt-v-retry-btn') && pgSrc.includes("card.removeAttribute('data-video-url')"), 'failed video card stays visible with Retry & never attaches fake URL');
     assert.ok(pgSrc.includes('VIDEO_FILE_EXT'), 'product-gallery validates video extensions when mobile MIME is blank');
     assert.ok(msSrc.includes("'video/x-m4v': 'mp4'"), 'server accepts video/x-m4v');
+    assert.ok(msSrc.includes('let _mediaDedupeColsEnsured = false;'), 'ensureMediaDedupeColumns memoized per isolate');
     assert.ok(storageSrc.includes('const markerRaws = await Promise.all('), 'completeChunkedUpload reads markers in parallel');
-    assert.ok(storageSrc.includes('finalizePool = Math.min(3, totalChunks)'), 'completeChunkedUpload finalizes chunks in bounded parallel pool');
+    assert.ok(!storageSrc.includes("env.KV.get(chunkKeyFor(session.fileKey, i), { type: 'arrayBuffer' })"), 'Wave 231: zero-copy completeChunkedUpload never re-reads 6MB chunks into Worker RAM');
     for (const p of [
         'admin/media/index.php',
         'admin/media/upload.php',
@@ -372,7 +376,10 @@ await test('video upload speed (W229): parallel chunks, dtSmartUploadBatch pool,
         'cloudflare/admin_pages/products/edit.html',
         'cloudflare/admin_pages/products/media/upload.html',
     ]) {
-        assert.ok(fs.readFileSync(hp, 'utf8').includes('media-optimizer.js?v=opt7'), `${hp} bumped to opt7`);
+        assert.ok(fs.readFileSync(hp, 'utf8').includes('media-optimizer.js?v=opt8'), `${hp} bumped to opt8`);
+    }
+    for (const pp of ['cloudflare/admin_pages/products/add.html', 'cloudflare/admin_pages/products/edit.html']) {
+        assert.ok(fs.readFileSync(pp, 'utf8').includes('product-gallery.js?v=pg5'), `${pp} bumped to pg5`);
     }
 
     // Behavioral check: execute real media-optimizer.js inside an isolated VM and verify bounded concurrency + partial failure resilience
@@ -393,10 +400,10 @@ await test('video upload speed (W229): parallel chunks, dtSmartUploadBatch pool,
     };
     const batchRes = await win.dtSmartUploadBatch(
         [{ name: 'v1.mp4' }, { name: 'bad.mp4' }, { name: 'v3.mp4' }, { name: 'v4.mp4' }, { name: 'v5.mp4' }],
-        { batchConcurrency: 3 }
+        { batchConcurrency: 2 }
     );
     assert.equal(batchRes.length, 5);
-    assert.ok(maxInFlight >= 2 && maxInFlight <= 3, `Expected parallel pool 2..3, got ${maxInFlight}`);
+    assert.ok(maxInFlight >= 2 && maxInFlight <= 2, `Expected bounded parallel pool 2, got ${maxInFlight}`);
     assert.equal(batchRes.filter((r) => r.ok).length, 4, '4 valid videos succeed even when 1 fails');
     assert.equal(batchRes.filter((r) => !r.ok).length, 1, '1 failed video reported cleanly');
 });

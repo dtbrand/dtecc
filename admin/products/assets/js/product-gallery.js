@@ -424,14 +424,60 @@
             updateMediaCounts();
         }
         function markVideoFail(card, file, err) {
-            card.remove();
-            toast(file.name + ' was NOT saved. ' + ((err && err.message) || 'Upload failed'));
+            // Wave 231: Keep card visible with Retry/Remove instead of silently vanishing.
+            // Never set data-video-url on failed cards so dtCollectMedia() strictly ignores them.
+            card.removeAttribute('data-uploading');
+            card.removeAttribute('data-video-url');
+            card.setAttribute('data-failed', '1');
+            var msg = (err && err.message) || 'Upload failed';
+            var thumb = card.querySelector('.dt-video-card-thumb');
+            if (thumb) {
+                thumb.innerHTML =
+                    '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:100%;' +
+                    'background:#2a1215;color:#fca5a5;font-size:10px;font-weight:700;padding:6px;text-align:center;">' +
+                    '<span>UPLOAD FAILED</span>' +
+                    '<button type="button" class="dt-v-retry-btn" style="padding:3px 10px;border-radius:999px;border:1px solid #d4af37;background:#d4af37;color:#181512;font-size:10px;font-weight:800;cursor:pointer;">Retry</button>' +
+                    '</div>' +
+                    videoBadge('FAILED');
+                var rBtn = thumb.querySelector('.dt-v-retry-btn');
+                if (rBtn) {
+                    rBtn.addEventListener('click', function (ev) {
+                        ev.stopPropagation();
+                        card.removeAttribute('data-failed');
+                        card.setAttribute('data-uploading', '1');
+                        thumb.innerHTML =
+                            '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:100%;' +
+                            'background:#181512;color:#FDE047;font-size:10px;font-weight:700;padding:6px;text-align:center;">' +
+                            '<span class="dt-v-pct">0%</span>' +
+                            '<div style="width:76%;height:4px;background:rgba(255,255,255,0.18);border-radius:999px;overflow:hidden;">' +
+                            '<div class="dt-v-bar" style="width:2%;height:100%;background:linear-gradient(90deg,#d4af37,#22c55e);transition:width .18s;"></div>' +
+                            '</div></div>';
+                        markVideoProgress(card, file, { pct: 2, message: 'Retrying HD upload...' });
+                        dtUpload(file, function (p) {
+                            markVideoProgress(card, file, p);
+                        })
+                            .then(function (url) {
+                                markVideoDone(card, file, url);
+                            })
+                            .catch(function (retryErr) {
+                                markVideoFail(card, file, retryErr);
+                            });
+                        updateMediaCounts();
+                    });
+                }
+            }
+            var sub = card.querySelector('.dt-v-sub');
+            if (sub) {
+                sub.textContent = msg;
+                sub.style.color = '#b91c1c';
+            }
+            toast(file.name + ' was NOT saved. ' + msg);
             updateMediaCounts();
         }
 
         if (typeof window.dtSmartUploadBatch === 'function') {
             window.dtSmartUploadBatch(validFiles, {
-                batchConcurrency: 3,
+                batchConcurrency: 2,
                 onFileStart: function (file, idx) {
                     markVideoProgress(cards[idx], file, { pct: 2, message: 'Starting fast HD stream...' });
                 },
