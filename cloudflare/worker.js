@@ -1816,6 +1816,7 @@ ${pdpBootstrapLines}
             '.wishlist-drawer-backdrop:not(.active):not(.open),' +
             '#quickViewOverlay:not(.open):not(.active),' +
             '#smartShareOverlay:not(.open):not(.active),' +
+            '#homeMenuDrawer:not(.open):not(.active),' +
             '#homeMenuDrawerBackdrop:not(.open):not(.active){position:fixed!important;inset:0!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}' +
             '#productDetailsModal:not(.active),' +
             '#reelsModalOverlay:not(.open):not(.active),' +
