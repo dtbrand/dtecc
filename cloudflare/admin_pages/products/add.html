@@ -5017,18 +5017,22 @@ Description: ..."></textarea>
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <div role="group" aria-label="Colour detection mode" style="display:inline-flex; border:1px solid #C5A859; border-radius:999px; overflow:hidden; background:#fff; height:30px;">
+                            <button type="button" id="dtColorModeAuto" aria-pressed="true" style="border:0; padding:0 10px; font-size:11px; font-weight:700; cursor:pointer; background:#8A681F; color:#fff;">Auto AI</button>
+                            <button type="button" id="dtColorModeManual" aria-pressed="false" style="border:0; padding:0 10px; font-size:11px; font-weight:700; cursor:pointer; background:transparent; color:#5A4210;">Manual</button>
+                        </div>
                         <input type="file" id="varColorPhotoInput" accept="image/*" style="display:none;">
                         <span id="dtColorPhotoPreview" style="display:none; position:relative; align-items:center; justify-content:center;"></span>
-                        <button type="button" class="dt-btn-action-sm pale-gold" id="dtColorPhotoBtn" title="Upload colour photo — AI detects real colour name &amp; attaches photo" style="display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 10px;">
+                        <button type="button" class="dt-btn-action-sm pale-gold" id="dtColorPhotoBtn" title="Upload colour photo — AI detects real saree body colour or attaches photo in Manual mode" style="display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 10px;">
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                             <span>Upload Photo</span>
                         </button>
-                        <input type="color" id="varColorPicker" value="#8A681F" title="Pick a colour"
+                        <input type="color" id="varColorPicker" value="#8A681F" title="Pick a colour (auto-flips name)"
                                style="width:34px; height:30px; padding:0; border:1px solid #c3c4c7; border-radius:4px; cursor:pointer;">
                         <input type="text" id="varColorHex" value="#8A681F" spellcheck="false"
                                style="width:78px; height:30px; font-size:12px; padding:0 6px; border:1px solid #8c8f94; border-radius:3px; font-family:monospace;">
-                        <input type="text" id="varColorName" placeholder="Colour name" maxlength="50"
-                               style="height:30px; font-size:12px; font-weight:600; padding:0 8px; border:1px solid #8A681F; border-radius:3px; width:165px; background:#fff;">
+                        <input type="text" id="varColorName" placeholder="Auto AI colour name (editable)" maxlength="50"
+                               style="height:30px; font-size:12px; font-weight:600; padding:0 8px; border:1px solid #8A681F; border-radius:3px; width:190px; background:#fff;">
                         <button type="button" class="dt-btn-action-sm gold" id="dtAddColorBtn">
                             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                             <span>Add Colour</span>
@@ -5037,7 +5041,7 @@ Description: ..."></textarea>
                 </div>
                 <div id="dtColorAiStatus" style="display:none; align-items:center; flex-wrap:wrap; gap:6px; margin-top:8px; padding:6px 10px; background:#fff; border:1px solid rgba(212,175,55,0.45); border-radius:5px;"></div>
                 <div style="margin-top:8px; font-size:10.5px; color:#646970;">
-                    Upload a colour photo to let AI auto-detect the real saree colour name, attach the photo to the colour &amp; all matching variant rows, and show top 3 shade picks — or pick a swatch manually.
+                    <strong>Auto AI:</strong> Upload photo to detect the real saree body colour &amp; top 5 shade picks. <strong>Manual:</strong> Upload photo, type your own name or move the colour picker (auto-flips name unless you type a custom one), then click + Add Colour.
                 </div>
             </div>
         </div>
@@ -5390,7 +5394,7 @@ window.dtSlugFromTitle = function () {
 </div>
 <script src="/admin/assets/js/admin.js?v=cf"></script>
 <script src="/admin/products/assets/js/product-gallery.js?v=pg5"></script>
-<script src="/admin/products/assets/js/variants.js?v=cf3"></script>
+<script src="/admin/products/assets/js/variants.js?v=cf4"></script>
 <script src="/admin/products/assets/js/product-form.js?v=cf5"></script>
 <script src="/admin/products/products.js?v=cf"></script>
 </body>

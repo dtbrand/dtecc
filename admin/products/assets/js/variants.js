@@ -108,6 +108,8 @@
     var pendingColourImage = '';
     var pendingColourUploading = false;
     var lastAutoColourIdx = -1;
+    var colourMode = 'auto'; // 'auto' (Auto AI) | 'manual' (Manual name & swatch)
+    var isManualColourName = false; // true only when user typed a custom name in #varColorName
 
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -178,197 +180,225 @@
         return best;
     }
 
+    function rgbToHsl(r, g, b) {
+        var rn = r / 255, gn = g / 255, bn = b / 255;
+        var mx = Math.max(rn, gn, bn), mn = Math.min(rn, gn, bn);
+        var l = (mx + mn) / 2;
+        var d = mx - mn;
+        if (d === 0) return { h: 0, s: 0, l: l };
+        var s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+        var h;
+        if (mx === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+        else if (mx === gn) h = ((bn - rn) / d + 2) * 60;
+        else h = ((rn - gn) / d + 4) * 60;
+        return { h: h, s: s, l: l };
+    }
+
     /**
-     * AI Studio-Model-Aware Saree Fabric Colour Detector.
-     * 1) Samples the outer border strips (top / left / right) to learn the studio wall / backdrop RGBs.
-     * 2) Crops focus to the saree/garment body zone (y: 28%-94%, x: 16%-84%) to avoid faces, hair & wall frames.
-     * 3) Subtracts pixels close to the learned background wall colours.
-     * 4) Filters low-saturation neutrals & typical skin tones when vibrant fabric pixels exist.
-     * 5) Clusters vibrant hues tightly (radius 34) with saturation weighting so the real saree body colour wins.
+     * AI Studio-Model-Aware Saree Body Colour Detector (Wave 232 — HSV Hue-Family Dominant Clustering).
+     * 1) Learns studio wall/backdrop colours from outer border strips (top/left/right/bottom).
+     * 2) Focuses tightly on the saree body/pleats zone (x: 18%-82%, y: 30%-90%) with peak center weight.
+     * 3) Subtracts background walls, glare, dark shadows & warm skin tones (never skips saturated red/crimson!).
+     * 4) Groups pixels by 15° HSV Hue Family (wrapped modulo 24) so all folds/highlights/shadows of the
+     *    REAL saree body SUM together instead of shattering into weak RGB buckets (fixes Red -> Terracotta bug!).
+     * 5) Computes saturation-core weighted RGB inside each winning hue family & returns Top 5 shade picks.
      */
     function analyzeImagePixelsForColours(data, cw, ch) {
-        // Step 1: Learn background wall colours from outer border strips (top 12%, left 12%, right 12%)
+        // Step 1: Learn background wall colours from outer border strips
         var bgBuckets = {};
         var totalBorderN = 0;
         for (var by = 0; by < ch; by++) {
             for (var bx = 0; bx < cw; bx++) {
-                var isBorder = by < ch * 0.12 || bx < cw * 0.12 || bx > cw * 0.88;
+                var isBorder = by < ch * 0.1 || by > ch * 0.94 || bx < cw * 0.1 || bx > cw * 0.9;
                 if (!isBorder) continue;
                 var bi = (by * cw + bx) * 4;
                 if (data[bi + 3] < 180) continue;
                 totalBorderN++;
-                var br = data[bi];
-                var bg = data[bi + 1];
-                var bb = data[bi + 2];
+                var br = data[bi], bg = data[bi + 1], bb = data[bi + 2];
                 var bKey =
-                    Math.min(240, Math.round(br / 20) * 20) +
-                    ',' +
-                    Math.min(240, Math.round(bg / 20) * 20) +
-                    ',' +
+                    Math.min(240, Math.round(br / 20) * 20) + ',' +
+                    Math.min(240, Math.round(bg / 20) * 20) + ',' +
                     Math.min(240, Math.round(bb / 20) * 20);
                 var bk = bgBuckets[bKey];
-                if (!bk) {
-                    bgBuckets[bKey] = { rSum: br, gSum: bg, bSum: bb, n: 1 };
-                } else {
-                    bk.rSum += br;
-                    bk.gSum += bg;
-                    bk.bSum += bb;
-                    bk.n += 1;
-                }
+                if (!bk) bgBuckets[bKey] = { rSum: br, gSum: bg, bSum: bb, n: 1 };
+                else { bk.rSum += br; bk.gSum += bg; bk.bSum += bb; bk.n += 1; }
             }
         }
         var bgCols = Object.keys(bgBuckets)
             .map(function (k) {
-                var bk = bgBuckets[k];
-                return { r: bk.rSum / bk.n, g: bk.gSum / bk.n, b: bk.bSum / bk.n, n: bk.n };
+                var x = bgBuckets[k];
+                return { r: x.rSum / x.n, g: x.gSum / x.n, b: x.bSum / x.n, n: x.n };
             })
-            .filter(function (c) {
-                return c.n >= Math.max(10, totalBorderN * 0.15);
-            })
-            .sort(function (a, b) {
-                return b.n - a.n;
-            })
-            .slice(0, 2);
+            .filter(function (c) { return c.n >= Math.max(10, totalBorderN * 0.14); })
+            .sort(function (a, b) { return b.n - a.n; })
+            .slice(0, 3);
 
         function isNearBg(r, g, b) {
             var p = { r: r, g: g, b: b };
             for (var i = 0; i < bgCols.length; i++) {
-                if (colorDist(p, bgCols[i]) < 52) return true;
+                if (colorDist(p, bgCols[i]) < 48) return true;
             }
             return false;
         }
 
-        function isLikelySkin(r, g, b) {
-            // Warm beige/tan skin band (only skipped when vibrant garment pixels exist)
-            var mx = Math.max(r, g, b);
-            var mn = Math.min(r, g, b);
-            var sat = mx === 0 ? 0 : (mx - mn) / mx;
-            return r > 120 && g > 75 && b > 50 && r > g && g > b && r - b > 25 && r - b < 110 && sat >= 0.16 && sat <= 0.56 && (r - g) < 58;
+        function isLikelySkin(r, g, b, hsl) {
+            // Filter warm beige/tan human skin without ever discarding rich Red/Crimson/Sindoor/Ruby fabric!
+            if (hsl.s >= 0.56 || (r - g) >= 58) return false;
+            return (
+                r > 115 && g > 70 && b > 45 &&
+                r > g && g > b &&
+                (r - b) > 22 && (r - b) < 115 &&
+                hsl.h >= 8 && hsl.h <= 38 &&
+                hsl.s >= 0.15 && hsl.s <= 0.55 &&
+                hsl.l >= 0.3 && hsl.l <= 0.84
+            );
         }
 
-        // Step 2: Sample garment/saree body zone (skipping head/wall top & outer edges)
-        function sampleZone(mode) {
-            var buckets = {};
-            var xMin = mode === 'fallback' ? 0 : Math.floor(cw * 0.16);
-            var xMax = mode === 'fallback' ? cw : Math.ceil(cw * 0.84);
-            var yMin = mode === 'fallback' ? 0 : Math.floor(ch * 0.28);
-            var yMax = mode === 'fallback' ? ch : Math.ceil(ch * 0.94);
+        // Step 2: Gather foreground saree body pixels + 24 HSV hue bins (15° each)
+        var xMin = Math.floor(cw * 0.18), xMax = Math.ceil(cw * 0.82);
+        var yMin = Math.floor(ch * 0.3), yMax = Math.ceil(ch * 0.9);
+        var hueBins = [];
+        for (var hi = 0; hi < 24; hi++) {
+            hueBins.push({ hIdx: hi, w: 0, coreW: 0, rSum: 0, gSum: 0, bSum: 0, rawPixels: [] });
+        }
+        var totalFgW = 0;
+        var totalChromaticW = 0;
+        var nonGoldChromaticW = 0;
+        var achromaticBuckets = {};
 
-            for (var y = yMin; y < yMax; y++) {
-                var ny = (y / ch - 0.62) * 2;
-                for (var x = xMin; x < xMax; x++) {
-                    var nx = (x / cw - 0.5) * 2;
-                    var idx = (y * cw + x) * 4;
-                    if (data[idx + 3] < 180) continue;
-                    var r = data[idx];
-                    var g = data[idx + 1];
-                    var b = data[idx + 2];
-                    var mx = Math.max(r, g, b);
-                    var mn = Math.min(r, g, b);
-                    var luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-                    var sat = mx === 0 ? 0 : (mx - mn) / mx;
+        for (var y = yMin; y < yMax; y++) {
+            var ny = (y / ch - 0.6) / 0.32;
+            for (var x = xMin; x < xMax; x++) {
+                var nx = (x / cw - 0.5) / 0.34;
+                var idx = (y * cw + x) * 4;
+                if (data[idx + 3] < 180) continue;
+                var r = data[idx], g = data[idx + 1], b = data[idx + 2];
+                if (isNearBg(r, g, b)) continue;
 
-                    if (mode !== 'fallback') {
-                        // Skip learned studio wall/backdrop colour!
-                        if (isNearBg(r, g, b)) continue;
-                        // Skip pure white / pale grey studio backdrop
-                        if (luma > 232 && sat < 0.18) continue;
-                        if (luma > 188 && sat < 0.12) continue;
-                        // Only skip dark shadows/frames in vibrant mode so real Jet Black sarees still win in foreground mode!
-                        if (mode === 'vibrant' && luma < 24 && sat < 0.25) continue;
-                        // Skip likely upper skin/face/neck region
-                        if (y < ch * 0.45 && isLikelySkin(r, g, b)) continue;
-                    }
-                    if (mode === 'vibrant') {
-                        // Require clearly chromatic fabric hue (keeps green, pink, red, blue, purple, yellow, orange, teal, maroon)
-                        if (sat < 0.24) continue;
-                    }
+                var hsl = rgbToHsl(r, g, b);
+                var luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                // Gaussian center-body focus on actual saree pleats/drape
+                var gW = Math.exp(-0.5 * (nx * nx + ny * ny));
+                var fgW = Math.max(0.25, gW);
+                totalFgW += fgW;
 
-                    var distCenter = Math.sqrt(nx * nx + ny * ny);
-                    var centerW = Math.max(0.3, 1.4 - distCenter * 0.7);
-                    var satBoost = mode === 'vibrant' ? Math.pow(sat, 1.6) * 3.0 + 0.5 : 1 + sat * 1.4;
-                    var score = centerW * satBoost;
-                    var kr = Math.min(240, Math.round(r / 16) * 16);
-                    var kg = Math.min(240, Math.round(g / 16) * 16);
-                    var kb = Math.min(240, Math.round(b / 16) * 16);
-                    var key = kr + ',' + kg + ',' + kb;
-                    var bk = buckets[key];
-                    if (!bk) {
-                        buckets[key] = { rSum: r * score, gSum: g * score, bSum: b * score, w: score };
-                    } else {
-                        bk.rSum += r * score;
-                        bk.gSum += g * score;
-                        bk.bSum += b * score;
-                        bk.w += score;
-                    }
+                // Record foreground achromatic bucket (for Jet Black / White / Cream / Grey sarees)
+                if (hsl.s < 0.22 || luma < 26 || luma > 236) {
+                    var ak = Math.min(240, Math.round(r / 24) * 24) + ',' + Math.min(240, Math.round(g / 24) * 24) + ',' + Math.min(240, Math.round(b / 24) * 24);
+                    var ab = achromaticBuckets[ak];
+                    if (!ab) achromaticBuckets[ak] = { rSum: r * fgW, gSum: g * fgW, bSum: b * fgW, w: fgW };
+                    else { ab.rSum += r * fgW; ab.gSum += g * fgW; ab.bSum += b * fgW; ab.w += fgW; }
+                    continue;
                 }
-            }
-            return Object.keys(buckets)
-                .map(function (k) {
-                    var bk = buckets[k];
-                    return {
-                        r: bk.rSum / bk.w,
-                        g: bk.gSum / bk.w,
-                        b: bk.bSum / bk.w,
-                        w: bk.w,
-                    };
-                })
-                .sort(function (x, y) {
-                    return y.w - x.w;
-                });
-        }
 
-        // Prefer vibrant foreground fabric; fall back to fg-no-bg (e.g. Black/White/Grey saree), then full frame
-        var rawList = sampleZone('vibrant');
-        var totalVibW = rawList.reduce(function (s, p) {
-            return s + p.w;
-        }, 0);
-        if (rawList.length === 0 || totalVibW < 12) {
-            rawList = sampleZone('foreground');
-        }
-        if (rawList.length === 0) {
-            rawList = sampleZone('fallback');
-        }
+                // Skip glare highlights / deep black folds in chromatic saree body voting
+                if (hsl.l < 0.1 || hsl.l > 0.88) continue;
+                // Skip arms/hands/face/neck skin tones
+                if (y < ch * 0.72 && isLikelySkin(r, g, b, hsl)) continue;
 
-        // Tighter perceptual cluster merge (radius 36) so Green & Maroon or Pink & Gold don't blur into mud/taupe!
-        var clusters = [];
-        var totalW = 0;
-        for (var i = 0; i < rawList.length; i++) {
-            var p = rawList[i];
-            totalW += p.w;
-            var merged = false;
-            for (var j = 0; j < clusters.length; j++) {
-                var cl = clusters[j];
-                if (colorDist(p, cl) < 36) {
-                    var nw = cl.w + p.w;
-                    cl.r = (cl.r * cl.w + p.r * p.w) / nw;
-                    cl.g = (cl.g * cl.w + p.g * p.w) / nw;
-                    cl.b = (cl.b * cl.w + p.b * p.w) / nw;
-                    cl.w = nw;
-                    merged = true;
-                    break;
+                var satW = Math.pow(hsl.s, 1.35) * 2.6 + 0.35;
+                var pW = fgW * satW;
+                var binIdx = Math.floor(((hsl.h % 360) + 360) % 360 / 15) % 24;
+                var bin = hueBins[binIdx];
+                bin.w += pW;
+                totalChromaticW += pW;
+                // Track non-gold/tan chromatic weight so metallic zari borders never override red/green/blue sarees!
+                if (!(hsl.h >= 26 && hsl.h <= 55 && hsl.s < 0.58)) {
+                    nonGoldChromaticW += pW;
                 }
-            }
-            if (!merged) {
-                clusters.push({ r: p.r, g: p.g, b: p.b, w: p.w });
+                // Keep strongest saturation pixels for crisp, un-muddied core RGB representative
+                var coreScore = fgW * (hsl.s >= 0.38 ? Math.pow(hsl.s, 1.8) * 3 : 0.4);
+                bin.coreW += coreScore;
+                bin.rSum += r * coreScore;
+                bin.gSum += g * coreScore;
+                bin.bSum += b * coreScore;
             }
         }
-        clusters.sort(function (x, y) {
-            return y.w - x.w;
-        });
+
+        // Step 3: If chromatic hue exists (>=16% of fg weight), merge adjacent hue families (wrap-around for Red!)
         var out = [];
         var usedNames = {};
-        for (var k = 0; k < clusters.length && out.length < 3; k++) {
-            var cl2 = clusters[k];
-            var hex = rgbToHex(cl2.r, cl2.g, cl2.b);
-            var name = closestColourName(hex);
-            if (!name || usedNames[name]) continue;
-            usedNames[name] = true;
-            out.push({
-                name: name,
-                hex: hex,
-                pct: totalW > 0 ? Math.max(1, Math.round((cl2.w / totalW) * 100)) : 0,
+        if (totalChromaticW > Math.max(8, totalFgW * 0.16)) {
+            // Down-weight dull gold/tan zari border bins when a real non-gold body fabric dominates
+            var bodyHasNonGold = nonGoldChromaticW > totalChromaticW * 0.3;
+            var binScores = hueBins.map(function (b) {
+                var midHue = b.hIdx * 15 + 7.5;
+                var avgSat = b.coreW > 0 ? rgbToHsl(b.rSum / b.coreW, b.gSum / b.coreW, b.bSum / b.coreW).s : 0;
+                var damp = bodyHasNonGold && midHue >= 26 && midHue <= 55 && avgSat < 0.56 ? 0.45 : 1;
+                return b.w * damp;
             });
+
+            // Smooth local peaks by grouping each bin with its immediate neighbour if within 1 bin
+            var ranked = hueBins
+                .map(function (b, idx) { return { idx: idx, score: binScores[idx], bin: b }; })
+                .filter(function (x) { return x.score > 0 && x.bin.coreW > 0; })
+                .sort(function (a, b) { return b.score - a.score; });
+
+            var consumed = {};
+            var families = [];
+            for (var ri = 0; ri < ranked.length; ri++) {
+                var seed = ranked[ri];
+                if (consumed[seed.idx]) continue;
+                var fW = seed.bin.w, fScore = seed.score, fCore = seed.bin.coreW;
+                var rS = seed.bin.rSum, gS = seed.bin.gSum, bS = seed.bin.bSum;
+                consumed[seed.idx] = true;
+                // Merge adjacent hue bins (±1 bin = ±15°, wrapped mod 24 so 345-360° & 0-15° Red merge into ONE!)
+                var adj = [(seed.idx + 23) % 24, (seed.idx + 1) % 24];
+                for (var ai = 0; ai < adj.length; ai++) {
+                    var nIdx = adj[ai];
+                    if (consumed[nIdx]) continue;
+                    var nb = hueBins[nIdx];
+                    if (nb.coreW > 0 && binScores[nIdx] >= seed.score * 0.18) {
+                        consumed[nIdx] = true;
+                        fW += nb.w;
+                        fScore += binScores[nIdx];
+                        fCore += nb.coreW;
+                        rS += nb.rSum;
+                        gS += nb.gSum;
+                        bS += nb.bSum;
+                    }
+                }
+                if (fCore > 0) {
+                    families.push({ r: rS / fCore, g: gS / fCore, b: bS / fCore, w: fW, score: fScore });
+                }
+            }
+            families.sort(function (a, b) { return b.score - a.score; });
+            var sumFamScore = families.reduce(function (s, f) { return s + f.score; }, 0) || 1;
+            for (var fi = 0; fi < families.length && out.length < 5; fi++) {
+                var fam = families[fi];
+                var hex = rgbToHex(fam.r, fam.g, fam.b);
+                var name = closestColourName(hex);
+                if (!name || usedNames[name]) continue;
+                usedNames[name] = true;
+                out.push({
+                    name: name,
+                    hex: hex,
+                    pct: Math.max(1, Math.round((fam.score / sumFamScore) * 100)),
+                });
+            }
+        }
+
+        // Step 4: Fallback for achromatic sarees (Jet Black, Ivory Cream, Pearl White, Charcoal, Silver Grey)
+        if (!out.length) {
+            var achList = Object.keys(achromaticBuckets)
+                .map(function (k) {
+                    var x = achromaticBuckets[k];
+                    return { r: x.rSum / x.w, g: x.gSum / x.w, b: x.bSum / x.w, w: x.w };
+                })
+                .sort(function (a, b) { return b.w - a.w; });
+            var sumAchW = achList.reduce(function (s, x) { return s + x.w; }, 0) || 1;
+            for (var aci = 0; aci < achList.length && out.length < 5; aci++) {
+                var ac = achList[aci];
+                var aHex = rgbToHex(ac.r, ac.g, ac.b);
+                var aName = closestColourName(aHex);
+                if (!aName || usedNames[aName]) continue;
+                usedNames[aName] = true;
+                out.push({
+                    name: aName,
+                    hex: aHex,
+                    pct: Math.max(1, Math.round((ac.w / sumAchW) * 100)),
+                });
+            }
         }
         return out;
     }
@@ -579,15 +609,39 @@
             }
 
             var top = candidates[0];
+            var userTypedName = nameEl && isManualColourName && nameEl.value.trim() ? nameEl.value.trim() : '';
+
+            // Wave 232: Respect Manual mode & custom user-typed names!
+            if (colourMode === 'manual') {
+                // Keep photo attached, do NOT overwrite user's picker/hex/name or auto-push chip
+                if (!userTypedName && nameEl && !nameEl.value.trim()) {
+                    renderColourAiStatus(
+                        (uploadedUrl ? 'Photo ready! ' : '') + 'Manual mode — pick colour or type name, then click + Add Colour. AI body suggestions:',
+                        candidates,
+                        '#5A4210'
+                    );
+                } else {
+                    renderColourAiStatus(
+                        (uploadedUrl ? 'Photo attached to "' + (userTypedName || (nameEl && nameEl.value.trim()) || 'new colour') + '" — click + Add Colour to save.' : 'Manual mode ready.'),
+                        candidates,
+                        '#15803D'
+                    );
+                }
+                return;
+            }
+
             if (picker) picker.value = top.hex;
             if (hexEl) hexEl.value = top.hex;
-            if (nameEl) nameEl.value = top.name;
+            var finalName = userTypedName || top.name;
+            if (nameEl) nameEl.value = finalName;
+            if (!userTypedName) isManualColourName = false;
 
-            // Auto-save colour + uploaded photo straight into colours[] & variant rows!
+            // Auto AI mode: auto-save colour + uploaded photo into colours[] & variant rows,
+            // while keeping the shade pills interactive AND preserving any custom name the user typed!
             if (uploadedUrl) {
                 var existingIdx = -1;
                 for (var i = 0; i < colours.length; i++) {
-                    if (colours[i].name.toLowerCase() === top.name.toLowerCase()) {
+                    if (colours[i].name.toLowerCase() === finalName.toLowerCase()) {
                         existingIdx = i;
                         break;
                     }
@@ -596,32 +650,31 @@
                     colours[existingIdx].hex = top.hex;
                     colours[existingIdx].image = uploadedUrl;
                     lastAutoColourIdx = existingIdx;
-                    updateMatchingRowsForColour(top.name, top.hex, uploadedUrl);
+                    updateMatchingRowsForColour(finalName, top.hex, uploadedUrl);
                     renderColourChips();
                     renderColourAiStatus(
-                        'AI updated "' + top.name + '" (' + top.hex + ') & linked photo. Other shades:',
+                        'AI updated "' + finalName + '" (' + top.hex + ') & linked photo. Tap to switch shade:',
                         candidates,
                         '#15803D'
                     );
-                    toast('AI detected "' + top.name + '" & updated its photo!', 'success');
+                    toast('AI detected "' + finalName + '" & updated its photo!', 'success');
                 } else {
-                    colours.push({ name: top.name.slice(0, 50), hex: top.hex, image: uploadedUrl });
+                    colours.push({ name: finalName.slice(0, 50), hex: top.hex, image: uploadedUrl });
                     lastAutoColourIdx = colours.length - 1;
                     pendingColourImage = '';
-                    if (nameEl) nameEl.value = '';
                     renderColourChips();
                     buildMatrix();
-                    updateMatchingRowsForColour(top.name, top.hex, uploadedUrl);
+                    updateMatchingRowsForColour(finalName, top.hex, uploadedUrl);
                     renderColourAiStatus(
-                        'AI saved "' + top.name + '" (' + top.hex + ') with photo! Tap to switch shade:',
+                        'AI saved "' + finalName + '" (' + top.hex + ') with photo! Tap to switch shade (or move picker to flip name):',
                         candidates,
                         '#15803D'
                     );
-                    toast('AI detected "' + top.name + '" & saved photo to colour!', 'success');
+                    toast('AI detected "' + finalName + '" & saved photo to colour!', 'success');
                 }
             } else {
                 renderColourAiStatus(
-                    'AI detected "' + top.name + '" (' + top.hex + '). Tap a shade:',
+                    'AI detected "' + finalName + '" (' + top.hex + '). Tap a shade:',
                     candidates,
                     '#8A681F'
                 );
@@ -899,6 +952,7 @@
         colours.push({ name: name.slice(0, 50), hex: hex, image: pendingColourImage || '' });
         pendingColourImage = '';
         lastAutoColourIdx = -1;
+        isManualColourName = false;
         renderColourPhotoPreview('');
         if (nameEl) {
             nameEl.value = '';
@@ -1231,10 +1285,49 @@
         var hexEl = el('varColorHex');
         var nameEl = el('varColorName');
 
+        function syncColourModeUI() {
+            var autoBtn = el('dtColorModeAuto');
+            var manBtn = el('dtColorModeManual');
+            var isAuto = colourMode === 'auto';
+            if (autoBtn) {
+                autoBtn.style.background = isAuto ? '#8A681F' : 'transparent';
+                autoBtn.style.color = isAuto ? '#fff' : '#5A4210';
+                autoBtn.setAttribute('aria-pressed', isAuto ? 'true' : 'false');
+            }
+            if (manBtn) {
+                manBtn.style.background = !isAuto ? '#8A681F' : 'transparent';
+                manBtn.style.color = !isAuto ? '#fff' : '#5A4210';
+                manBtn.setAttribute('aria-pressed', !isAuto ? 'true' : 'false');
+            }
+            if (nameEl) {
+                nameEl.placeholder = isAuto ? 'Auto AI colour name (editable)' : 'Type manual colour name';
+            }
+        }
+        var modeAutoBtn = el('dtColorModeAuto');
+        var modeManBtn = el('dtColorModeManual');
+        if (modeAutoBtn) {
+            modeAutoBtn.addEventListener('click', function () {
+                colourMode = 'auto';
+                isManualColourName = false;
+                syncColourModeUI();
+                toast('Auto AI mode ON — photo detects real saree body colour & picker flips name.', 'info');
+            });
+        }
+        if (modeManBtn) {
+            modeManBtn.addEventListener('click', function () {
+                colourMode = 'manual';
+                syncColourModeUI();
+                if (nameEl) nameEl.focus();
+                toast('Manual mode ON — type custom colour name or pick swatch & attach photo.', 'info');
+            });
+        }
+        syncColourModeUI();
+
         if (picker && hexEl) {
             picker.addEventListener('input', function () {
-                hexEl.value = picker.value;
-                if (nameEl && !nameEl.value.trim()) {
+                hexEl.value = picker.value.toUpperCase();
+                // Wave 232: Auto-flip colour name whenever user moves picker unless user locked a custom name!
+                if (nameEl && !isManualColourName) {
                     nameEl.value = closestColourName(picker.value);
                 }
             });
@@ -1244,13 +1337,16 @@
                 var v = hexEl.value.trim();
                 if (/^#[0-9a-fA-F]{6}$/.test(v)) {
                     picker.value = v;
-                    if (nameEl && !nameEl.value.trim()) {
+                    if (nameEl && !isManualColourName) {
                         nameEl.value = closestColourName(v);
                     }
                 }
             });
         }
         if (nameEl) {
+            nameEl.addEventListener('input', function () {
+                isManualColourName = Boolean(nameEl.value.trim());
+            });
             nameEl.addEventListener('keydown', function (e) {
                 if (e.key === 'Enter') {
                     e.preventDefault();
@@ -1338,9 +1434,10 @@
             if (aiShade) {
                 var sHex = aiShade.getAttribute('data-ai-shade-hex') || '#8A681F';
                 var sName = aiShade.getAttribute('data-ai-shade-name') || '';
+                isManualColourName = false;
                 if (picker) picker.value = sHex;
                 if (hexEl) hexEl.value = sHex;
-                if (lastAutoColourIdx >= 0 && colours[lastAutoColourIdx]) {
+                if (colourMode === 'auto' && lastAutoColourIdx >= 0 && colours[lastAutoColourIdx]) {
                     var oldName = colours[lastAutoColourIdx].name;
                     var dup = colours.some(function (c, idx) {
                         return idx !== lastAutoColourIdx && c.name.toLowerCase() === sName.toLowerCase();
