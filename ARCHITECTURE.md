@@ -24,7 +24,7 @@ across both PHP/MySQL (Hostinger) and Cloudflare Workers/D1 from one canonical c
 │   │   ├── phase2-handlers.js # AI Command Center & Grounded Help (re-exports split modules)
 │   │   ├── direct-upi.js      # Strict bank-match Direct UPI engine
 │   │   ├── storage.js / utils.js / admin-data.js
-│   │   └── routes/            # Domain routes (auth, orders, payments, b2b-portal, system, integrations, whatsapp, customizer, support, auto-audit, etc.)
+│   │   └── routes/            # Domain routes (auth, orders, payments, b2b-portal, system, integrations, whatsapp, whatsapp-admin, customizer, support, auto-audit, etc.)
 │   ├── admin-edge-bridge.js / admin-live-hydrator.js / admin-modules/
 │   ├── schema.sql         # D1 SQLite schema & approved base lookup data
 │   └── export-*.php       # Admin/storefront Edge export generators
