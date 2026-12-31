@@ -79,4 +79,7 @@ test('Reels player releases inactive decoders, respects user pause & background 
     assert.equal(detachFn.includes('.load()'), false, 'detachSlideMedia must NOT call load() after removeAttribute(src)');
     assert.equal(/loadStreamsManifest\(\)\.then\(\s*function\(\)\s*\{\s*playSlide/.test(reelsSrc), false, 'playSlide must run synchronously inside tap gesture');
     assert.match(reelsSrc, /if \(!fromError && curSize <= 0\)/);
+    // Wave 230 regression guard: Reel <video> must NOT flash the product cover photo as poster
+    assert.equal(reelsSrc.includes('poster="\' + reEsc(pPoster)'), false, 'Reel video must not use product cover photo as poster');
+    assert.equal(reelsSrc.includes('var pPoster ='), false, 'Unused product cover poster variable removed from Reel slide');
 });

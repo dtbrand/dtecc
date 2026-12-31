@@ -487,9 +487,10 @@
                 : '';
             var isStartSlide = idx === safeStart;
 
-            var pPoster = String(p.primary_image || p.image || (Array.isArray(p.images) && p.images[0]) || '/assets/images/no-image.svg').trim();
+            // Wave 230: Do NOT set product cover photo as <video poster> — Reels must show the real video directly
+            // (real video-frame poster from streams.json is still applied by attachAndSelectSource when available).
             var mediaHtml = vidSrc !== ''
-                ? '<video class="reel-video" data-orig-src="' + reEsc(vidSrc) + '" poster="' + reEsc(pPoster) + '" loop playsinline webkit-playsinline preload="none" disablepictureinpicture style="background:#0f0d0a;"></video>' +
+                ? '<video class="reel-video" data-orig-src="' + reEsc(vidSrc) + '" loop playsinline webkit-playsinline preload="none" disablepictureinpicture style="background:#0f0d0a;"></video>' +
                   '<div class="reel-buffer-ring dt-v4-ring" aria-hidden="true"></div>' +
                   '<button type="button" class="reel-retry-btn" hidden>Tap to Retry</button>'
                 : '<iframe class="reel-video reel-embed" data-dt-src="' + reEsc(embedSrc) + '" title="' + pName + '" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe>';
