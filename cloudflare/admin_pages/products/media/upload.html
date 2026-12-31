@@ -3109,43 +3109,89 @@ input.addEventListener('change', () => {
 });
 
 function handleFiles(fileList) {
-    Array.from(fileList).forEach(file => uploadOne(file));
+    const files = Array.from(fileList || []).filter(Boolean);
+    if (!files.length) return;
+    if (typeof window.dtSmartUploadBatch === 'function') {
+        const rows = files.map(createUploadRow);
+        window.dtSmartUploadBatch(files, {
+            batchConcurrency: 3,
+            csrfToken: window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || '',
+            onFileStart: function (file, idx) {
+                rows[idx].textContent = 'Starting fast upload: ' + file.name + '...';
+            },
+            onFileProgress: function (file, idx, p) {
+                const spd = p && p.speedBps && typeof window.dtFormatSpeed === 'function' ? ' • ' + window.dtFormatSpeed(p.speedBps) : '';
+                const eta = p && p.etaSec > 0 && p.phase === 'uploading' ? ' • ~' + p.etaSec + 's' : '';
+                rows[idx].textContent = (p && p.message ? p.message : 'Uploading') + ': ' + file.name + ' (' + Math.round((p && p.pct) || 0) + '%' + spd + eta + ')';
+            },
+            onFileDone: function (file, idx, res) {
+                finishUploadRow(rows[idx], file, (res && res.payload) || {}, (res && res.opt) || {});
+            },
+            onFileError: function (file, idx, err) {
+                rows[idx].className = 'upload-result err';
+                rows[idx].textContent = 'Failed: ' + file.name + ' — ' + ((err && err.message) || 'network error, retry');
+            },
+        });
+        return;
+    }
+    files.forEach(file => uploadOne(file));
+}
+
+function createUploadRow(file) {
+    const row = document.createElement('div');
+    row.className = 'upload-result';
+    row.textContent = 'Queued: ' + file.name + '...';
+    results.prepend(row);
+    return row;
+}
+
+function finishUploadRow(row, file, data, opt) {
+    const fmt = typeof window.dtFormatBytes === 'function' ? window.dtFormatBytes : (b => Math.round(b / 1024) + ' KB');
+    const url = data.url || data.public_url || '';
+    const note = opt && opt.optimized && opt.savedPct > 0
+        ? ' [Optimized ' + fmt(opt.originalSize) + ' -> ' + fmt(opt.optimizedSize) + ', -' + opt.savedPct + '%]'
+        : (data.optimized && data.saved_percent > 0 ? ' [Optimized -' + data.saved_percent + '%]' : '');
+    const backend = data.storage_backend && typeof window.dtStorageBackendLabel === 'function'
+        ? ' [' + window.dtStorageBackendLabel(data.storage_backend) + ']'
+        : '';
+    row.className = 'upload-result ok';
+    row.textContent = 'Uploaded: ' + file.name + backend + note + ' -> ' + url;
 }
 
 async function uploadOne(file) {
-    const row = document.createElement('div');
-    row.className = 'upload-result';
-    row.textContent = 'Optimizing & uploading ' + file.name + '...';
-    results.prepend(row);
-
-    const opt = typeof window.dtOptimizeMediaFile === 'function'
-        ? await window.dtOptimizeMediaFile(file)
-        : { file: file, originalSize: file.size, optimizedSize: file.size, savedPct: 0, optimized: false };
-
-    const fd = new FormData();
-    fd.append('file', opt.file || file);
-    fetch('/api/upload.php', { method: 'POST', body: fd, credentials: 'same-origin' })
-        .then(r => r.json().then(data => ({ status: r.status, data })))
-        .then(({ status, data }) => {
-            if (status >= 200 && status < 300 && data && data.success) {
-                const fmt = typeof window.dtFormatBytes === 'function' ? window.dtFormatBytes : (b => Math.round(b / 1024) + ' KB');
-                const note = opt.optimized && opt.savedPct > 0
-                    ? ' [Optimized ' + fmt(opt.originalSize) + ' -> ' + fmt(opt.optimizedSize) + ', -' + opt.savedPct + '%]'
-                    : (data.optimized && data.saved_percent > 0 ? ' [Optimized -' + data.saved_percent + '%]' : '');
-                row.className = 'upload-result ok';
-                row.textContent = 'Uploaded: ' + file.name + note + ' -> ' + data.url;
-            } else {
-                row.className = 'upload-result err';
-                row.textContent = 'Failed: ' + file.name + ' — ' + ((data && data.message) || ('HTTP ' + status));
-            }
-        })
-        .catch(() => {
+    const row = createUploadRow(file);
+    try {
+        if (typeof window.dtSmartUploadMedia === 'function') {
+            const res = await window.dtSmartUploadMedia(file, {
+                csrfToken: window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || '',
+                onProgress: function (p) {
+                    const spd = p && p.speedBps && typeof window.dtFormatSpeed === 'function' ? ' • ' + window.dtFormatSpeed(p.speedBps) : '';
+                    row.textContent = (p && p.message ? p.message : 'Uploading') + ': ' + file.name + ' (' + Math.round((p && p.pct) || 0) + '%' + spd + ')';
+                }
+            });
+            finishUploadRow(row, file, res.payload || {}, res.opt || {});
+            return;
+        }
+        const opt = typeof window.dtOptimizeMediaFile === 'function'
+            ? await window.dtOptimizeMediaFile(file)
+            : { file: file, originalSize: file.size, optimizedSize: file.size, savedPct: 0, optimized: false };
+        const fd = new FormData();
+        fd.append('file', opt.file || file);
+        const r = await fetch('/api/upload.php', { method: 'POST', body: fd, credentials: 'same-origin' });
+        const data = await r.json().catch(() => ({}));
+        if (r.ok && data && data.success) {
+            finishUploadRow(row, file, data, opt);
+        } else {
             row.className = 'upload-result err';
-            row.textContent = 'Failed: ' + file.name + ' — network error, retry';
-        });
+            row.textContent = 'Failed: ' + file.name + ' — ' + ((data && data.message) || ('HTTP ' + r.status));
+        }
+    } catch (err) {
+        row.className = 'upload-result err';
+        row.textContent = 'Failed: ' + file.name + ' — ' + ((err && err.message) || 'network error, retry');
+    }
 }
 </script>
-<script src="/admin/assets/js/media-optimizer.js?v=opt6"></script>
+<script src="/admin/assets/js/media-optimizer.js?v=opt7"></script>
 <script src="/admin/assets/js/media-deep-optimizer.js?v=dopt5"></script>
 <script src="/admin/assets/js/admin.js?v=cf"></script>
 </body>

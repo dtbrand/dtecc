@@ -624,58 +624,39 @@ $storageFormatted = $totalBytes >= 1048576
     }
 
     async function handleUploadFiles(fileList) {
+        const files = Array.from(fileList || []).filter(Boolean);
+        if (!files.length) return;
         const queue = document.getElementById('mlUploadQueue');
-        for (const file of Array.from(fileList || [])) {
+        const rows = files.map(function (file) {
             const row = document.createElement('div');
             row.className = 'ml-queue-item';
             row.innerHTML =
                 '<div class="ml-queue-top">' +
-                    '<span class="ml-queue-title">Preparing ' + esc(file.name) + ' (' + esc(fmtBytes(file.size)) + ')...</span>' +
+                    '<span class="ml-queue-title">Queued ' + esc(file.name) + ' (' + esc(fmtBytes(file.size)) + ')...</span>' +
                     '<span class="ml-queue-meta"><span class="ml-queue-pct">0%</span></span>' +
                 '</div>' +
                 '<div class="ml-queue-bar"><span></span></div>';
             queue.prepend(row);
+            return row;
+        });
+
+        async function runOne(file, idx) {
+            const row = rows[idx];
             const titleEl = row.querySelector('.ml-queue-title');
             const metaEl = row.querySelector('.ml-queue-meta');
             const barFill = row.querySelector('.ml-queue-bar > span');
 
-            try {
-                let payload = null;
-                let opt = { file: file, originalSize: file.size, optimizedSize: file.size, savedPct: 0, optimized: false };
-                let mediaMeta = null;
-
-                if (typeof window.dtSmartUploadMedia === 'function') {
-                    const result = await window.dtSmartUploadMedia(file, {
-                        csrfToken: getCsrf(),
-                        onProgress: function (p) {
-                            if (barFill) barFill.style.width = Math.max(2, Number(p.pct || 0)) + '%';
-                            const spd = p.speedBps && typeof window.dtFormatSpeed === 'function' ? ' • ' + window.dtFormatSpeed(p.speedBps) : '';
-                            const eta = p.etaSec > 0 && p.phase === 'uploading' ? ' • ~' + p.etaSec + 's' : '';
-                            if (titleEl) titleEl.textContent = (p.message || 'Uploading...') + ' — ' + file.name;
-                            if (metaEl) metaEl.textContent = Number(p.pct || 0) + '%' + spd + eta;
-                        }
-                    });
-                    payload = result.payload;
-                    opt = result.opt || opt;
-                    mediaMeta = result.meta || null;
-                } else {
-                    opt = typeof window.dtOptimizeMediaFile === 'function'
-                        ? await window.dtOptimizeMediaFile(file)
-                        : opt;
-                    const fd = new FormData();
-                    fd.append('file', opt.file || file);
-                    const res = await fetch('/api/upload.php', {
-                        method: 'POST',
-                        credentials: 'same-origin',
-                        headers: getCsrf() ? { 'X-CSRF-Token': getCsrf() } : {},
-                        body: fd
-                    });
-                    payload = await res.json().catch(() => ({}));
-                    if (!res.ok || !payload || !payload.success || !(payload.url || payload.public_url)) {
-                        throw new Error((payload && payload.message) || ('Upload failed (HTTP ' + res.status + ')'));
-                    }
-                }
-
+            function onProg(p) {
+                if (barFill) barFill.style.width = Math.max(2, Number(p.pct || 0)) + '%';
+                const spd = p.speedBps && typeof window.dtFormatSpeed === 'function' ? ' • ' + window.dtFormatSpeed(p.speedBps) : '';
+                const eta = p.etaSec > 0 && p.phase === 'uploading' ? ' • ~' + p.etaSec + 's' : '';
+                if (titleEl) titleEl.textContent = (p.message || 'Uploading...') + ' — ' + file.name;
+                if (metaEl) metaEl.textContent = Number(p.pct || 0) + '%' + spd + eta;
+            }
+            function onDone(result) {
+                const payload = result.payload;
+                const opt = result.opt || { file: file, originalSize: file.size, optimizedSize: file.size, savedPct: 0, optimized: false };
+                const mediaMeta = result.meta || null;
                 const newUrl = payload.url || payload.public_url;
                 const newItem = normalizeApiItem({
                     file_key: payload.file_key || payload.filename || file.name,
@@ -710,13 +691,64 @@ $storageFormatted = $totalBytes >= 1048576
                     '<div class="ml-queue-bar"><span style="width:100%;"></span></div>';
                 row.querySelector('button').addEventListener('click', () => copyText(fullUrl(newUrl), 'Direct link copied!'));
                 notify('Uploaded ' + newItem.name + optText, 'success');
-            } catch (err) {
+            }
+            function onErr(err) {
                 row.className = 'ml-queue-item err';
                 row.innerHTML =
-                    '<div class="ml-queue-top"><span><strong>Failed:</strong> ' + esc(file.name) + ' — ' + esc(err.message || 'Upload error') + '</span></div>';
-                notify(err.message || 'Upload failed.', 'error');
+                    '<div class="ml-queue-top"><span><strong>Failed:</strong> ' + esc(file.name) + ' — ' + esc((err && err.message) || 'Upload error') + '</span></div>';
+                notify((err && err.message) || 'Upload failed.', 'error');
             }
+            return { onProg, onDone, onErr };
         }
+
+        if (typeof window.dtSmartUploadBatch === 'function') {
+            const hooks = await Promise.all(files.map(runOne));
+            await window.dtSmartUploadBatch(files, {
+                batchConcurrency: 3,
+                csrfToken: getCsrf(),
+                onFileStart: function (file, idx) { hooks[idx].onProg({ pct: 2, message: 'Starting fast upload...' }); },
+                onFileProgress: function (file, idx, p) { hooks[idx].onProg(p); },
+                onFileDone: function (file, idx, res) { hooks[idx].onDone(res); },
+                onFileError: function (file, idx, err) { hooks[idx].onErr(err); },
+            });
+            return;
+        }
+
+        const hooks = await Promise.all(files.map(runOne));
+        let nextIdx = 0;
+        const pool = Math.min(3, files.length);
+        await Promise.all(Array.from({ length: pool }, async function () {
+            while (nextIdx < files.length) {
+                const idx = nextIdx++;
+                const file = files[idx];
+                try {
+                    let result = null;
+                    if (typeof window.dtSmartUploadMedia === 'function') {
+                        result = await window.dtSmartUploadMedia(file, { csrfToken: getCsrf(), onProgress: hooks[idx].onProg });
+                    } else {
+                        const opt = typeof window.dtOptimizeMediaFile === 'function'
+                            ? await window.dtOptimizeMediaFile(file)
+                            : { file: file, originalSize: file.size, optimizedSize: file.size, savedPct: 0, optimized: false };
+                        const fd = new FormData();
+                        fd.append('file', opt.file || file);
+                        const res = await fetch('/api/upload.php', {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: getCsrf() ? { 'X-CSRF-Token': getCsrf() } : {},
+                            body: fd
+                        });
+                        const payload = await res.json().catch(() => ({}));
+                        if (!res.ok || !payload || !payload.success || !(payload.url || payload.public_url)) {
+                            throw new Error((payload && payload.message) || ('Upload failed (HTTP ' + res.status + ')'));
+                        }
+                        result = { payload, opt, meta: null };
+                    }
+                    hooks[idx].onDone(result);
+                } catch (err) {
+                    hooks[idx].onErr(err);
+                }
+            }
+        }));
     }
 
     async function hydrateLiveMedia() {

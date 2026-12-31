@@ -22,8 +22,56 @@
     var MAX_VIDEO_COMPRESS_SECONDS = 180; // Up to 3 min reels/product showcases
     var CHUNK_THRESHOLD_BYTES = 8 * 1024 * 1024; // Switch to parallel chunked upload above 8 MB
     var DEFAULT_CHUNK_SIZE = 6 * 1024 * 1024; // 6 MiB chunks (matches Worker KV_CHUNK_BYTES)
-    var DEFAULT_CONCURRENCY = 2; // Balanced parallel upload speed without saturating mobile uplinks
+    var DEFAULT_CONCURRENCY = 4; // Fast parallel chunk workers for HD videos on Wi-Fi / 4G / 5G
+    var DEFAULT_BATCH_CONCURRENCY = 3; // Simultaneous files/videos in dtSmartUploadBatch
     var MAX_CHUNK_RETRIES = 3;
+
+    function resolveAdaptiveConcurrency(explicitVal, fallback, maxCap) {
+        var cap = Number(maxCap || 6);
+        var exp = Number(explicitVal || 0);
+        if (Number.isFinite(exp) && exp > 0) {
+            return Math.max(1, Math.min(cap, Math.round(exp)));
+        }
+        var base = Number(fallback || DEFAULT_CONCURRENCY);
+        try {
+            var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (conn) {
+                var eff = String(conn.effectiveType || '').toLowerCase();
+                if (conn.saveData || eff === '2g' || eff === 'slow-2g' || eff === '3g') {
+                    return Math.max(1, Math.min(2, base));
+                }
+            }
+        } catch (_e) {}
+        return Math.max(1, Math.min(cap, base));
+    }
+
+    function isNonRetryableError(err) {
+        var st = Number((err && err.status) || 0);
+        return st >= 400 && st < 500 && st !== 408 && st !== 429;
+    }
+
+    async function fetchJsonWithRetry(url, fetchOpts, maxRetries) {
+        var retries = Math.max(1, Number(maxRetries || 3));
+        var lastErr = null;
+        for (var attempt = 1; attempt <= retries; attempt++) {
+            try {
+                var res = await fetch(url, fetchOpts);
+                var data = await res.json().catch(function () { return {}; });
+                if (!res.ok) {
+                    var httpErr = new Error((data && data.message) || ('Request failed (HTTP ' + res.status + ')'));
+                    httpErr.status = res.status;
+                    httpErr.data = data;
+                    throw httpErr;
+                }
+                return { res: res, data: data };
+            } catch (err) {
+                lastErr = err;
+                if (attempt >= retries || isNonRetryableError(err)) throw err;
+                await new Promise(function (r) { setTimeout(r, 400 * attempt * attempt); });
+            }
+        }
+        throw lastErr || new Error('Network request failed.');
+    }
 
     function getCsrfToken() {
         return (
@@ -682,7 +730,9 @@
                     payload = JSON.parse(xhr.responseText || '{}');
                 } catch {}
                 if (xhr.status < 200 || xhr.status >= 300 || !payload || !payload.success) {
-                    return reject(new Error((payload && payload.message) || 'Upload failed (HTTP ' + xhr.status + ')'));
+                    var uErr = new Error((payload && payload.message) || 'Upload failed (HTTP ' + xhr.status + ')');
+                    uErr.status = xhr.status;
+                    return reject(uErr);
                 }
                 resolve(payload);
             };
@@ -698,6 +748,20 @@
             fd.append('file', file);
             xhr.send(fd);
         });
+    }
+
+    async function uploadSingleWithRetry(file, csrf, onProgress) {
+        var lastErr = null;
+        for (var attempt = 1; attempt <= MAX_CHUNK_RETRIES; attempt++) {
+            try {
+                return await xhrSingleUpload(file, csrf, onProgress);
+            } catch (err) {
+                lastErr = err;
+                if (attempt >= MAX_CHUNK_RETRIES || isNonRetryableError(err)) throw err;
+                await new Promise(function (r) { setTimeout(r, 450 * attempt * attempt); });
+            }
+        }
+        throw lastErr || new Error('Upload failed after retries.');
     }
 
     function xhrChunkUpload(uploadId, chunkIndex, blob, csrf, onChunkProgress) {
@@ -724,9 +788,9 @@
                     payload = JSON.parse(xhr.responseText || '{}');
                 } catch {}
                 if (xhr.status < 200 || xhr.status >= 300 || !payload || !payload.success) {
-                    return reject(
-                        new Error((payload && payload.message) || 'Chunk ' + (chunkIndex + 1) + ' failed (HTTP ' + xhr.status + ')')
-                    );
+                    var cErr = new Error((payload && payload.message) || 'Chunk ' + (chunkIndex + 1) + ' failed (HTTP ' + xhr.status + ')');
+                    cErr.status = xhr.status;
+                    return reject(cErr);
                 }
                 resolve(payload);
             };
@@ -748,18 +812,20 @@
                 return await xhrChunkUpload(uploadId, chunkIndex, blob, csrf, onChunkProgress);
             } catch (err) {
                 lastErr = err;
-                if (attempt < MAX_CHUNK_RETRIES) {
+                if (attempt < MAX_CHUNK_RETRIES && !isNonRetryableError(err)) {
                     if (typeof onChunkProgress === 'function') onChunkProgress(0);
                     await new Promise(function (r) {
                         setTimeout(r, 450 * attempt * attempt);
                     });
+                } else {
+                    break;
                 }
             }
         }
         throw lastErr || new Error('Chunk upload failed after retries.');
     }
 
-    var MAX_CLIENT_SHA256_BYTES = 60 * 1024 * 1024;
+    var MAX_CLIENT_SHA256_BYTES = 16 * 1024 * 1024; // Cap pre-hash at 16 MB so large HD videos start streaming in <1s
 
     async function computeFileSha256Hex(file) {
         if (!file || !file.size || file.size > MAX_CLIENT_SHA256_BYTES || !window.crypto || !window.crypto.subtle) {
@@ -788,35 +854,44 @@
         var csrf = cfg.csrfToken || getCsrfToken();
 
         var isVid = isVideoFile(rawFile);
+        var shouldCompressVideoInline = isVid && Boolean(cfg.compressVideo || (cfg.optimizeOpts && cfg.optimizeOpts.compressVideo));
         onProgress({
             phase: 'optimizing',
             pct: 2,
             loaded: 0,
             total: rawFile.size || 0,
-            message: isVid ? 'Compressing video for ultra-fast mobile...' : 'Inspecting & optimizing...',
+            message: isVid
+                ? (shouldCompressVideoInline ? 'Optimizing video (HD)...' : 'Starting fast HD video stream...')
+                : 'Inspecting & optimizing...',
         });
 
+        // Wave 229: Do NOT block video upload behind slow 1× real-time browser MediaRecorder encode by default.
+        // Stream original real-HD video immediately in parallel 6 MB chunks unless explicitly forced.
         var inspectPromise = window.dtInspectMediaFile(rawFile);
         var optOpts = Object.assign({}, cfg.optimizeOpts || {}, isVid ? {
+            skipVideo: !shouldCompressVideoInline,
             onProgress: function (vp, resTag) {
                 onProgress({
                     phase: 'optimizing',
                     pct: Math.max(2, Math.min(28, 2 + Math.round(vp * 0.26))),
                     loaded: 0,
                     total: rawFile.size || 0,
-                    message: 'Compressing video ' + vp + '%' + (resTag ? ' (' + resTag + ')' : '') + '...',
+                    message: 'Optimizing video ' + vp + '%' + (resTag ? ' (' + resTag + ')' : '') + '...',
                 });
             },
         } : {});
-        var opt = cfg.skipOptimize ? { file: rawFile, originalSize: rawFile.size, optimizedSize: rawFile.size, savedPct: 0, optimized: false } : await window.dtOptimizeMediaFile(rawFile, optOpts);
+        var skipInlineOpt = Boolean(cfg.skipOptimize || (isVid && !shouldCompressVideoInline));
+        var opt = skipInlineOpt
+            ? { file: rawFile, originalSize: rawFile.size, optimizedSize: rawFile.size, savedPct: 0, optimized: false }
+            : await window.dtOptimizeMediaFile(rawFile, optOpts);
         var meta = await inspectPromise;
         var uploadFile = opt.file || rawFile;
         var contentType = inferMimeType(uploadFile);
         var videoAlreadyCompressed = isVid && Boolean(opt && opt.optimized);
 
-        // Single-shot fast upload for <= 8 MB
+        // Single-shot fast upload for <= 8 MB (with automatic transient retry)
         if (uploadFile.size <= CHUNK_THRESHOLD_BYTES) {
-            var singlePayload = await xhrSingleUpload(uploadFile, csrf, onProgress);
+            var singlePayload = await uploadSingleWithRetry(uploadFile, csrf, onProgress);
             var isSingleDup = Boolean(singlePayload && (singlePayload.duplicate || singlePayload.deduplicated));
             onProgress({
                 phase: 'done',
@@ -853,21 +928,26 @@
             total: uploadFile.size,
             message: 'Checking duplicates & starting stream...',
         });
-        var contentHash = await computeFileSha256Hex(uploadFile);
+        var contentHash = cfg.skipHash ? '' : await computeFileSha256Hex(uploadFile);
 
-        var initRes = await fetch('/api/upload.php?action=init', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: headers,
-            body: JSON.stringify({
-                filename: uploadFile.name,
-                content_type: contentType,
-                total_size: uploadFile.size,
-                chunk_size: chunkSize,
-                content_hash: contentHash || undefined,
-            }),
-        });
-        var initData = await initRes.json().catch(function () { return {}; });
+        var initOutcome = await fetchJsonWithRetry(
+            '/api/upload.php?action=init',
+            {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: headers,
+                body: JSON.stringify({
+                    filename: uploadFile.name,
+                    content_type: contentType,
+                    total_size: uploadFile.size,
+                    chunk_size: chunkSize,
+                    content_hash: contentHash || undefined,
+                }),
+            },
+            MAX_CHUNK_RETRIES
+        );
+        var initRes = initOutcome.res;
+        var initData = initOutcome.data;
         if (initRes.ok && initData && initData.success && (initData.duplicate || initData.deduplicated)) {
             onProgress({
                 phase: 'done',
@@ -927,7 +1007,7 @@
         }
 
         try {
-            var poolSize = Math.min(Number(cfg.concurrency || DEFAULT_CONCURRENCY), totalChunks);
+            var poolSize = Math.min(resolveAdaptiveConcurrency(cfg.concurrency, DEFAULT_CONCURRENCY, 6), totalChunks);
             await Promise.all(
                 Array.from({ length: poolSize }, function () {
                     return worker();
@@ -944,13 +1024,18 @@
                 message: 'Finalizing Edge Stream...',
             });
 
-            var completeRes = await fetch('/api/upload.php?action=complete', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: headers,
-                body: JSON.stringify({ upload_id: uploadId, content_hash: contentHash || undefined }),
-            });
-            var completeData = await completeRes.json().catch(function () { return {}; });
+            var completeOutcome = await fetchJsonWithRetry(
+                '/api/upload.php?action=complete',
+                {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: headers,
+                    body: JSON.stringify({ upload_id: uploadId, content_hash: contentHash || undefined }),
+                },
+                MAX_CHUNK_RETRIES
+            );
+            var completeRes = completeOutcome.res;
+            var completeData = completeOutcome.data;
             if (!completeRes.ok || !completeData || !completeData.success || !(completeData.url || completeData.public_url)) {
                 throw new Error((completeData && completeData.message) || 'Could not finalize chunked upload.');
             }
@@ -989,5 +1074,83 @@
             } catch {}
             throw err;
         }
+    };
+
+    /**
+     * Bounded parallel multi-file / multi-video batch uploader (Wave 229).
+     * Uploads up to `batchConcurrency` (default 3, adaptive 2 on slow/saveData) files at once
+     * with per-file + aggregate progress callbacks and partial-failure resilience.
+     */
+    window.dtSmartUploadBatch = async function (fileList, opts) {
+        var files = Array.from(fileList || []).filter(Boolean);
+        var cfg = opts || {};
+        var total = files.length;
+        if (!total) return [];
+
+        var batchConcurrency = Math.min(
+            total,
+            resolveAdaptiveConcurrency(cfg.batchConcurrency || cfg.maxConcurrentFiles, DEFAULT_BATCH_CONCURRENCY, 5)
+        );
+        var perFilePct = new Array(total).fill(0);
+        var results = new Array(total);
+        var nextIdx = 0;
+        var doneCount = 0;
+        var failCount = 0;
+
+        function emitBatch() {
+            if (typeof cfg.onBatchProgress !== 'function') return;
+            var sum = 0;
+            for (var i = 0; i < total; i++) sum += perFilePct[i];
+            cfg.onBatchProgress({
+                done: doneCount,
+                failed: failCount,
+                total: total,
+                pct: Math.round(sum / total),
+            });
+        }
+
+        async function runWorker() {
+            while (true) {
+                var idx = nextIdx++;
+                if (idx >= total) return;
+                var file = files[idx];
+                if (typeof cfg.onFileStart === 'function') {
+                    try { cfg.onFileStart(file, idx, total); } catch (_e) {}
+                }
+                var perFileOpts = Object.assign({}, cfg.uploadOpts || {}, {
+                    csrfToken: cfg.csrfToken || (cfg.uploadOpts && cfg.uploadOpts.csrfToken),
+                    skipDeepOptimize: cfg.skipDeepOptimize !== undefined ? cfg.skipDeepOptimize : (cfg.uploadOpts && cfg.uploadOpts.skipDeepOptimize),
+                    compressVideo: cfg.compressVideo !== undefined ? cfg.compressVideo : (cfg.uploadOpts && cfg.uploadOpts.compressVideo),
+                    onProgress: function (p) {
+                        perFilePct[idx] = Math.max(0, Math.min(100, Number((p && p.pct) || 0)));
+                        emitBatch();
+                        if (typeof cfg.onFileProgress === 'function') {
+                            try { cfg.onFileProgress(file, idx, p); } catch (_e) {}
+                        }
+                    },
+                });
+                try {
+                    var uploadRes = await window.dtSmartUploadMedia(file, perFileOpts);
+                    perFilePct[idx] = 100;
+                    doneCount++;
+                    results[idx] = { file: file, index: idx, ok: true, result: uploadRes, error: null };
+                    if (typeof cfg.onFileDone === 'function') {
+                        try { await cfg.onFileDone(file, idx, uploadRes); } catch (_e) {}
+                    }
+                    emitBatch();
+                } catch (err) {
+                    perFilePct[idx] = 100;
+                    failCount++;
+                    results[idx] = { file: file, index: idx, ok: false, result: null, error: err };
+                    if (typeof cfg.onFileError === 'function') {
+                        try { cfg.onFileError(file, idx, err); } catch (_e) {}
+                    }
+                    emitBatch();
+                }
+            }
+        }
+
+        await Promise.all(Array.from({ length: batchConcurrency }, function () { return runWorker(); }));
+        return results;
     };
 })();

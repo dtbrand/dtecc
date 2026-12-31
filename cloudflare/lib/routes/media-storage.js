@@ -597,6 +597,7 @@ async function handleMediaAndStorage(request, url, env, session, path) {
             'image/avif': 'avif',
             'application/pdf': 'pdf',
             'video/mp4': 'mp4',
+            'video/x-m4v': 'mp4',
             'video/webm': 'webm',
             'video/quicktime': 'mov',
             'application/json': 'json',

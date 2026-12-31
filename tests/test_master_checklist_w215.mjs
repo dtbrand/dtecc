@@ -338,4 +338,67 @@ await test('video quality (W228): real-HD 1080p/3.2Mbps presets, 30fps, 128kbps 
     assert.ok(optSrc.includes('128000') && deepSrc.includes('128000'), 'crisp 128kbps audio');
 });
 
+// 15. Wave 229 fast parallel multi-video upload pipeline (no 1× real-time block, bounded batch pool, parallel KV finalize)
+await test('video upload speed (W229): parallel chunks, dtSmartUploadBatch pool, instant HD stream & parallel finalize', async () => {
+    const optSrc = fs.readFileSync('admin/assets/js/media-optimizer.js', 'utf8');
+    const pgSrc = fs.readFileSync('admin/products/assets/js/product-gallery.js', 'utf8');
+    const storageSrc = fs.readFileSync('cloudflare/lib/storage.js', 'utf8');
+    const msSrc = fs.readFileSync('cloudflare/lib/routes/media-storage.js', 'utf8');
+    assert.ok(optSrc.includes('DEFAULT_CONCURRENCY = 4'), 'parallel chunk concurrency upgraded to 4');
+    assert.ok(optSrc.includes('DEFAULT_BATCH_CONCURRENCY = 3'), 'multi-video batch concurrency is 3');
+    assert.ok(optSrc.includes('MAX_CLIENT_SHA256_BYTES = 16 * 1024 * 1024'), 'pre-hash capped at 16MB for instant start');
+    assert.ok(optSrc.includes('shouldCompressVideoInline = isVid && Boolean(cfg.compressVideo'), 'videos stream immediately without blocking 1x real-time encode');
+    assert.ok(optSrc.includes('window.dtSmartUploadBatch'), 'shared dtSmartUploadBatch helper present');
+    assert.ok(pgSrc.includes('dtSmartUploadMedia') && pgSrc.includes('dtSmartUploadBatch'), 'product-gallery uses fast chunked batch uploader');
+    assert.ok(pgSrc.includes('VIDEO_FILE_EXT'), 'product-gallery validates video extensions when mobile MIME is blank');
+    assert.ok(msSrc.includes("'video/x-m4v': 'mp4'"), 'server accepts video/x-m4v');
+    assert.ok(storageSrc.includes('const markerRaws = await Promise.all('), 'completeChunkedUpload reads markers in parallel');
+    assert.ok(storageSrc.includes('finalizePool = Math.min(3, totalChunks)'), 'completeChunkedUpload finalizes chunks in bounded parallel pool');
+    for (const p of [
+        'admin/media/index.php',
+        'admin/media/upload.php',
+        'admin/products/media/upload.php',
+        'cloudflare/admin_pages/media/index.html',
+        'cloudflare/admin_pages/media/upload.html',
+        'cloudflare/admin_pages/products/media/upload.html',
+    ]) {
+        assert.ok(fs.readFileSync(p, 'utf8').includes('dtSmartUploadBatch'), `${p} uses dtSmartUploadBatch`);
+    }
+    for (const hp of [
+        'cloudflare/admin_pages/marketing/banners.html',
+        'cloudflare/admin_pages/media/index.html',
+        'cloudflare/admin_pages/media/upload.html',
+        'cloudflare/admin_pages/products/add.html',
+        'cloudflare/admin_pages/products/edit.html',
+        'cloudflare/admin_pages/products/media/upload.html',
+    ]) {
+        assert.ok(fs.readFileSync(hp, 'utf8').includes('media-optimizer.js?v=opt7'), `${hp} bumped to opt7`);
+    }
+
+    // Behavioral check: execute real media-optimizer.js inside an isolated VM and verify bounded concurrency + partial failure resilience
+    const vm = await import('node:vm');
+    const win = { location: { origin: 'https://dt.test' } };
+    const ctx = { window: win, document: { querySelector: () => null }, navigator: {}, console, Promise, Array, Object, Number, String, Boolean, Math, Date, Set, Error, setTimeout, clearTimeout };
+    vm.createContext(ctx);
+    vm.runInContext(optSrc, ctx);
+    let inFlight = 0;
+    let maxInFlight = 0;
+    win.dtSmartUploadMedia = async (file) => {
+        inFlight++;
+        if (inFlight > maxInFlight) maxInFlight = inFlight;
+        await new Promise((r) => setTimeout(r, 15));
+        inFlight--;
+        if (file.name === 'bad.mp4') throw new Error('Simulated transient drop');
+        return { payload: { url: '/media/' + file.name }, opt: { optimized: false }, meta: null };
+    };
+    const batchRes = await win.dtSmartUploadBatch(
+        [{ name: 'v1.mp4' }, { name: 'bad.mp4' }, { name: 'v3.mp4' }, { name: 'v4.mp4' }, { name: 'v5.mp4' }],
+        { batchConcurrency: 3 }
+    );
+    assert.equal(batchRes.length, 5);
+    assert.ok(maxInFlight >= 2 && maxInFlight <= 3, `Expected parallel pool 2..3, got ${maxInFlight}`);
+    assert.equal(batchRes.filter((r) => r.ok).length, 4, '4 valid videos succeed even when 1 fails');
+    assert.equal(batchRes.filter((r) => !r.ok).length, 1, '1 failed video reported cleanly');
+});
+
 console.log(`ALL WAVE 215 MASTER CHECKLIST TESTS PASS (${passed}/${passed})`);

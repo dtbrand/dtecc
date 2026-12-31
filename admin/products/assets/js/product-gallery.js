@@ -18,7 +18,8 @@
     // api/upload.php allows exactly these, so the browser refuses the rest up
     // front instead of after a wasted upload.
     var IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp'];
-    var VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+    var VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v'];
+    var VIDEO_FILE_EXT = /\.(mp4|webm|mov|m4v)$/i;
 
     function toast(msg) {
         if (typeof window.showToast === 'function') {
@@ -36,8 +37,34 @@
         });
     }
 
-    /** POST one file (auto-optimizing images client-side first) to /api/upload.php. */
-    function dtUpload(file) {
+    /** POST one file via fast chunked dtSmartUploadMedia (Wave 229) with fallback to /api/upload.php. */
+    function dtUpload(file, onProgress) {
+        if (typeof window.dtSmartUploadMedia === 'function') {
+            return window
+                .dtSmartUploadMedia(file, {
+                    onProgress: typeof onProgress === 'function' ? onProgress : undefined,
+                })
+                .then(function (res) {
+                    var payload = (res && res.payload) || {};
+                    var opt = (res && res.opt) || { optimized: false, savedPct: 0 };
+                    var url = payload.url || payload.public_url || '';
+                    if (!url) {
+                        throw new Error(payload.message || 'The server rejected the file.');
+                    }
+                    if (opt.optimized && opt.savedPct > 0) {
+                        toast(
+                            'Optimized ' +
+                                sizeLabel(opt.originalSize) +
+                                ' -> ' +
+                                sizeLabel(opt.optimizedSize) +
+                                ' (-' +
+                                opt.savedPct +
+                                '%)'
+                        );
+                    }
+                    return url;
+                });
+        }
         var prep =
             typeof window.dtOptimizeMediaFile === 'function'
                 ? window.dtOptimizeMediaFile(file)
@@ -84,7 +111,9 @@
     }
 
     function rejectVideo(file) {
-        if (VIDEO_TYPES.indexOf(file.type) === -1) {
+        var mime = String((file && file.type) || '').toLowerCase();
+        var name = String((file && file.name) || '');
+        if (VIDEO_TYPES.indexOf(mime) === -1 && !VIDEO_FILE_EXT.test(name)) {
             return (
                 file.name +
                 ': only MP4, WebM or MOV video can be stored (' +
@@ -328,6 +357,8 @@
             return;
         }
         var container = document.getElementById('dtVideoItemsContainer');
+        var validFiles = [];
+        var cards = [];
 
         Array.prototype.forEach.call(files, function (file) {
             var why = rejectVideo(file);
@@ -335,48 +366,100 @@
                 toast('Not uploaded — ' + why);
                 return;
             }
-
             var card = buildVideoCard({
                 title: file.name,
-                sub: sizeLabel(file.size) + ' - uploading...',
-                badge: 'UPLOADING',
+                sub: sizeLabel(file.size) + ' - queued...',
+                badge: 'QUEUED',
                 thumb:
-                    '<div style="display:flex;align-items:center;justify-content:center;height:100%;' +
-                    'background:#181512;color:#FDE047;font-size:10px;font-weight:700;">UPLOADING...</div>',
+                    '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:100%;' +
+                    'background:#181512;color:#FDE047;font-size:10px;font-weight:700;padding:6px;text-align:center;">' +
+                    '<span class="dt-v-pct">0%</span>' +
+                    '<div style="width:76%;height:4px;background:rgba(255,255,255,0.18);border-radius:999px;overflow:hidden;">' +
+                    '<div class="dt-v-bar" style="width:2%;height:100%;background:linear-gradient(90deg,#d4af37,#22c55e);transition:width .18s;"></div>' +
+                    '</div></div>',
             });
             card.setAttribute('data-uploading', '1');
             if (container) {
                 container.appendChild(card);
             }
-            updateMediaCounts();
+            validFiles.push(file);
+            cards.push(card);
+        });
+        if (!validFiles.length) return;
+        updateMediaCounts();
 
-            dtUpload(file)
+        function markVideoProgress(card, file, p) {
+            var pct = Math.max(0, Math.min(100, Math.round((p && p.pct) || 0)));
+            var pctEl = card.querySelector('.dt-v-pct');
+            var barEl = card.querySelector('.dt-v-bar');
+            var badgeEl = card.querySelector('.dt-video-hd-badge');
+            var subEl = card.querySelector('.dt-v-sub');
+            var spd = p && p.speedBps && typeof window.dtFormatSpeed === 'function' ? ' • ' + window.dtFormatSpeed(p.speedBps) : '';
+            var eta = p && p.etaSec > 0 && p.phase === 'uploading' ? ' • ~' + p.etaSec + 's' : '';
+            if (pctEl) pctEl.textContent = pct + '%';
+            if (barEl) barEl.style.width = Math.max(2, pct) + '%';
+            if (badgeEl) badgeEl.textContent = pct + '%';
+            if (subEl) subEl.textContent = (p && p.message ? p.message : 'Uploading...') + spd + eta;
+        }
+        function markVideoDone(card, file, url) {
+            card.removeAttribute('data-uploading');
+            card.setAttribute('data-video-url', url);
+            var thumb = card.querySelector('.dt-video-card-thumb');
+            if (thumb) {
+                thumb.innerHTML =
+                    '<video controls playsinline preload="metadata" ' +
+                    'style="width:100%;height:100%;object-fit:cover;background:#000;">' +
+                    '<source src="' +
+                    esc(url) +
+                    '" type="' +
+                    esc(String(file.type || 'video/mp4').split(';')[0]) +
+                    '"></video>' +
+                    videoBadge('VIDEO');
+            }
+            var sub = card.querySelector('.dt-v-sub');
+            if (sub) {
+                sub.textContent = sizeLabel(file.size) + ' - saved on the server';
+            }
+            toast('Video uploaded: ' + file.name);
+            updateMediaCounts();
+        }
+        function markVideoFail(card, file, err) {
+            card.remove();
+            toast(file.name + ' was NOT saved. ' + ((err && err.message) || 'Upload failed'));
+            updateMediaCounts();
+        }
+
+        if (typeof window.dtSmartUploadBatch === 'function') {
+            window.dtSmartUploadBatch(validFiles, {
+                batchConcurrency: 3,
+                onFileStart: function (file, idx) {
+                    markVideoProgress(cards[idx], file, { pct: 2, message: 'Starting fast HD stream...' });
+                },
+                onFileProgress: function (file, idx, p) {
+                    markVideoProgress(cards[idx], file, p);
+                },
+                onFileDone: function (file, idx, res) {
+                    var payload = (res && res.payload) || {};
+                    var url = payload.url || payload.public_url || '';
+                    if (!url) return markVideoFail(cards[idx], file, new Error('Missing uploaded video URL.'));
+                    markVideoDone(cards[idx], file, url);
+                },
+                onFileError: function (file, idx, err) {
+                    markVideoFail(cards[idx], file, err);
+                },
+            });
+            return;
+        }
+
+        validFiles.forEach(function (file, idx) {
+            dtUpload(file, function (p) {
+                markVideoProgress(cards[idx], file, p);
+            })
                 .then(function (url) {
-                    card.removeAttribute('data-uploading');
-                    card.setAttribute('data-video-url', url);
-                    var thumb = card.querySelector('.dt-video-card-thumb');
-                    if (thumb) {
-                        thumb.innerHTML =
-                            '<video controls playsinline preload="metadata" ' +
-                            'style="width:100%;height:100%;object-fit:cover;background:#000;">' +
-                            '<source src="' +
-                            esc(url) +
-                            '" type="video/mp4"></video>' +
-                            videoBadge('VIDEO');
-                    }
-                    var sub = card.querySelector('.dt-v-sub');
-                    if (sub) {
-                        sub.textContent = sizeLabel(file.size) + ' - saved on the server';
-                    }
-                    toast('Video uploaded. It is attached when you save the product.');
-                    updateMediaCounts();
+                    markVideoDone(cards[idx], file, url);
                 })
                 .catch(function (err) {
-                    // No blob preview is left behind: the file is not on the server,
-                    // so there is nothing to attach and nothing to show.
-                    card.remove();
-                    toast(file.name + ' was NOT saved. ' + err.message);
-                    updateMediaCounts();
+                    markVideoFail(cards[idx], file, err);
                 });
         });
     };

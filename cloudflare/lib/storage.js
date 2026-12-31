@@ -275,8 +275,13 @@ export async function completeChunkedUpload(env, session) {
     const r2Parts = [];
     let actualTotalSize = 0;
 
+    const markerRaws = await Promise.all(
+        Array.from({ length: totalChunks }, (_, i) =>
+            env.KV ? env.KV.get(`upload_part:${session.uploadId}:${i}`) : Promise.resolve(null)
+        )
+    );
     for (let i = 0; i < totalChunks; i++) {
-        const markerRaw = env.KV ? await env.KV.get(`upload_part:${session.uploadId}:${i}`) : null;
+        const markerRaw = markerRaws[i];
         if (!markerRaw) {
             throw new Error(`Missing chunk ${i + 1} of ${totalChunks}. Please retry upload.`);
         }
@@ -293,18 +298,23 @@ export async function completeChunkedUpload(env, session) {
         const mpu = env.MEDIA_BUCKET.resumeMultipartUpload(session.fileKey, session.r2UploadId);
         await mpu.complete(r2Parts);
     } else if (env.KV) {
-        // Persist chunks permanently (clear the 24h temp TTL by re-writing without expirationTtl) OR verify
-        // Fast path: read & persist only metadata manifest while checking chunk existence.
-        // Note: rewriting each chunk once guarantees permanent retention in KV after completion.
-        for (let i = 0; i < totalChunks; i++) {
-            const buf = await env.KV.get(chunkKeyFor(session.fileKey, i), { type: 'arrayBuffer' });
-            if (!buf) {
-                throw new Error(`Chunk ${i + 1} expired or missing from KV storage.`);
+        // Persist chunks permanently in bounded parallel pool (concurrency 3 -> <=18 MB peak RAM, ~3× faster finalize)
+        let nextChunkIdx = 0;
+        const finalizePool = Math.min(3, totalChunks);
+        const finalizeWorker = async () => {
+            while (true) {
+                const i = nextChunkIdx++;
+                if (i >= totalChunks) return;
+                const buf = await env.KV.get(chunkKeyFor(session.fileKey, i), { type: 'arrayBuffer' });
+                if (!buf) {
+                    throw new Error(`Chunk ${i + 1} expired or missing from KV storage.`);
+                }
+                await env.KV.put(chunkKeyFor(session.fileKey, i), buf, {
+                    metadata: { finalized: true, chunkIndex: i, sizeBytes: buf.byteLength },
+                });
             }
-            await env.KV.put(chunkKeyFor(session.fileKey, i), buf, {
-                metadata: { finalized: true, chunkIndex: i, sizeBytes: buf.byteLength },
-            });
-        }
+        };
+        await Promise.all(Array.from({ length: finalizePool }, () => finalizeWorker()));
 
         const manifest = {
             chunked: true,
