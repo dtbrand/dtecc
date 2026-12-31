@@ -55,7 +55,9 @@ function minifyCssSafe(css) {
         .replace(/\s+/g, ' ')
         .replace(/\s*([{}:;,>~])\s*/g, '$1')
         .replace(/;\}/g, '}')
-        // Restore required space before open paren in media/supports queries & calc operators
+        // Safe 6-digit to 3-digit hex shortening (e.g. #ffffff -> #fff)
+        .replace(/#([0-9a-fA-F])\1([0-9a-fA-F])\2([0-9a-fA-F])\3(?![0-9a-fA-F])/g, '#$1$2$3')
+        // Restore required space before open paren in media/supports queries (never touch CSS :not(...) selector)
         .replace(/\band\(/gi, 'and (')
         .replace(/\bor\(/gi, 'or (')
         .replace(/(?<!:)\bnot\(/gi, 'not (');
@@ -175,6 +177,69 @@ function compactJsTree(dir) {
     return { files, before, after };
 }
 
+function minifyHtmlSafe(html, filename) {
+    if (!html || html.length < 128) return html;
+    const blocks = [];
+    const stash = (str) => {
+        const id = blocks.length;
+        blocks.push(str);
+        return `<!--__DT_BLK_${id}__-->`;
+    };
+    // 1. Single-pass protect & minify <script>, <style>, <pre>, <textarea> (zero nesting ambiguity)
+    let out = html.replace(
+        /<(script|style|pre|textarea)\b([^>]*)>([\s\S]*?)<\/\1>/gi,
+        (full, tag, attrs, inner) => {
+            const tLow = String(tag).toLowerCase();
+            if (tLow === 'pre' || tLow === 'textarea') return stash(full);
+            if (tLow === 'style') return stash(`<${tag}${attrs}>${minifyCssSafe(inner)}</${tag}>`);
+            const a = String(attrs || '');
+            if (/\bsrc\s*=/i.test(a) || /type\s*=\s*["']?(?:application\/(?:ld\+)?json|module)/i.test(a)) {
+                return stash(full);
+            }
+            const trimmed = inner.trim();
+            if (!trimmed) return stash(`<${tag}${attrs}></${tag}>`);
+            const compacted = compactJsSafe(trimmed, `${filename}:inline`);
+            return stash(`<${tag}${attrs}>${compacted}</${tag}>`);
+        }
+    );
+    // 2. Strip non-conditional HTML comments (before restoring stashed placeholders)
+    out = out.replace(/<!--(?!\[if\b|<!\[endif|__DT_BLK_\d+__)[\s\S]*?-->/gi, '');
+    // 3. Safely trim line indentation, drop empty lines, and collapse excess spaces between tags
+    out = out
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0)
+        .join('\n')
+        .replace(/>\s*\n\s*</g, '><');
+    // 4. Restore protected blocks (callback prevents $-pattern interpretation inside JS/HTML)
+    out = out.replace(/<!--__DT_BLK_(\d+)__-->/g, (_, i) => blocks[Number(i)]);
+    return out.length < html.length ? out : html;
+}
+
+function minifyHtmlTree(dir) {
+    if (!fs.existsSync(dir)) return { files: 0, before: 0, after: 0 };
+    let files = 0,
+        before = 0,
+        after = 0;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            const sub = minifyHtmlTree(full);
+            files += sub.files;
+            before += sub.before;
+            after += sub.after;
+        } else if (entry.isFile() && entry.name.endsWith('.html')) {
+            const raw = fs.readFileSync(full, 'utf8');
+            const min = minifyHtmlSafe(raw, entry.name);
+            fs.writeFileSync(full, min);
+            files++;
+            before += Buffer.byteLength(raw);
+            after += Buffer.byteLength(min);
+        }
+    }
+    return { files, before, after };
+}
+
 function copyFilteredStaticTree(src, dest) {
     if (!fs.existsSync(src)) return;
     fs.mkdirSync(dest, { recursive: true });
@@ -199,27 +264,19 @@ if (fs.existsSync(assetsSrcDir)) {
 }
 
 if (fs.existsSync(pagesSrcDir)) {
-    let htmlRaw = 0,
-        htmlMin = 0;
-    for (const entry of fs.readdirSync(pagesSrcDir)) {
-        if (entry.endsWith('.html')) {
-            const rawHtml = fs.readFileSync(path.join(pagesSrcDir, entry), 'utf8');
-            const minHtml = rawHtml.replace(
-                /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi,
-                (_, open, css, close) => open + minifyCssSafe(css) + close
-            );
-            htmlRaw += Buffer.byteLength(rawHtml);
-            htmlMin += Buffer.byteLength(minHtml);
-            fs.writeFileSync(path.join(pagesDestDir, entry), minHtml);
-        }
-    }
+    fs.cpSync(pagesSrcDir, pagesDestDir, { recursive: true });
+    const sfStats = minifyHtmlTree(pagesDestDir);
     console.log(
-        `Minified inline <style> in _pages: ${(htmlRaw / 1024).toFixed(1)}KB -> ${(htmlMin / 1024).toFixed(1)}KB (-${htmlRaw > 0 ? (((htmlRaw - htmlMin) / htmlRaw) * 100).toFixed(1) : '0.0'}%)`
+        `Minified ${sfStats.files} storefront/CRM HTML pages (HTML + inline CSS/JS): ${(sfStats.before / 1024).toFixed(1)}KB -> ${(sfStats.after / 1024).toFixed(1)}KB (-${sfStats.before > 0 ? (((sfStats.before - sfStats.after) / sfStats.before) * 100).toFixed(1) : '0.0'}%)`
     );
 }
 
 if (fs.existsSync(adminPagesSrcDir)) {
     fs.cpSync(adminPagesSrcDir, adminPagesDestDir, { recursive: true });
+    const admStats = minifyHtmlTree(adminPagesDestDir);
+    console.log(
+        `Minified ${admStats.files} admin HTML pages (HTML + inline CSS/JS): ${(admStats.before / 1024).toFixed(1)}KB -> ${(admStats.after / 1024).toFixed(1)}KB (-${admStats.before > 0 ? (((admStats.before - admStats.after) / admStats.before) * 100).toFixed(1) : '0.0'}%)`
+    );
 }
 
 copyFilteredStaticTree(adminSrcDir, adminAssetsDestDir);
@@ -306,6 +363,17 @@ for (const file of ['manifest.json', 'robots.txt', 'sw.js']) {
 
 const jsStats = compactJsTree(assetsDestDir);
 const adminJsStats = compactJsTree(adminAssetsDestDir);
+const swDest = path.join(publicDir, 'sw.js');
+if (fs.existsSync(swDest)) {
+    const swRaw = fs.readFileSync(swDest, 'utf8');
+    const swMin = compactJsSafe(swRaw, 'sw.js');
+    if (swMin.length < swRaw.length) {
+        fs.writeFileSync(swDest, swMin);
+        jsStats.files += 1;
+        jsStats.before += Buffer.byteLength(swRaw);
+        jsStats.after += Buffer.byteLength(swMin);
+    }
+}
 const totJsBefore = jsStats.before + adminJsStats.before;
 const totJsAfter = jsStats.after + adminJsStats.after;
 const jsPctSaved = totJsBefore > 0 ? (((totJsBefore - totJsAfter) / totJsBefore) * 100).toFixed(1) : '0.0';
