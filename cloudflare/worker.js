@@ -1832,6 +1832,18 @@ ${pdpBootstrapLines}
             '#dtIndiaStatePickerSheet:not(.active){display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}' +
             '.ws-header:not(.mobile-search-active) .ws-mobile-search-overlay{display:none!important;}' +
             '.ws-stat-box,.ws-analytics-card,.ws-tab-pane.active{opacity:1!important;transform:none!important;animation:none!important;}' +
+            '.header-account-wrap:not(:hover):not(:focus-within) .header-account-dropdown,' +
+            '.shop-header:not(.scrolled):not(.mobile-search-active) .mobile-full-search-bar,' +
+            'body:not(.mobile-search-open) .mobile-search-suggestions-dropdown{display:none!important;}' +
+            '.header-normal-view{display:flex;align-items:center;justify-content:space-between;}' +
+            '.header-actions{display:flex;align-items:center;gap:4px;}' +
+            '.header-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;}' +
+            '.header-icon-btn svg,.reel-3d-svg{width:18px;height:18px;display:block;flex-shrink:0;}' +
+            '.search-cat-arrow{width:12px;height:12px;flex-shrink:0;}' +
+            '@media(max-width:767px){.header-account-wrap,#wishlistBtn,.search-amazon-bar{display:none!important;}}' +
+            '.dt-ai-launcher{position:fixed;right:18px;bottom:24px;z-index:9980;display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #D4AF37;background:linear-gradient(135deg,#161310 0%,#2B2319 58%,#161310 100%);color:#FAF5E8;font-size:13px;font-weight:800;}' +
+            '.dt-ai-launcher svg{width:15px;height:15px;stroke:#F5D061;flex-shrink:0;}' +
+            '@media(max-width:640px){.dt-ai-launcher{bottom:calc(98px + env(safe-area-inset-bottom,0px));right:14px;height:42px;padding:0 14px;font-size:12.5px;}}' +
             '</style>',
         '<style id="dtInstantSplashCss">' +
             '@keyframes dtSplArcSpinCCW{to{transform:rotate(-360deg);}}' +
@@ -1894,11 +1906,25 @@ ${pdpBootstrapLines}
     if (html.indexOf('dtCustomizerThemeTokens') !== -1) {
         html = html.replace(/<style\s+id=["']dtCustomizerThemeTokens["'][^>]*>[\s\S]*?<\/style>/gi, '');
     }
+    // Promote dt-shared-shop-header.css from <body> up into </head> (single load, identical cascade order)
+    // so the right-side header & subnav never paint unstyled/blink for ~1s on refresh.
+    let promotedHeaderCss = '';
+    const hdrCssRe = /<link\b[^>]*href=["']\/assets\/css\/dt-shared-shop-header\.css(?:\?[^"']*)?["'][^>]*>/i;
+    const bodySplitIdx = html.search(/<body\b/i);
+    if (bodySplitIdx > -1) {
+        const headPart = html.slice(0, bodySplitIdx);
+        const bodyPart = html.slice(bodySplitIdx);
+        const mHdrCss = bodyPart.match(hdrCssRe);
+        if (mHdrCss && !hdrCssRe.test(headPart)) {
+            promotedHeaderCss = mHdrCss[0];
+            html = headPart + bodyPart.replace(mHdrCss[0], '');
+        }
+    }
     html = html.replace(/<head([^>]*)>/i, `<head$1>\n${earlyBootHead}`);
     html = injectBeforeFirstTag(
         html,
         '</head>',
-        `<script>window.DT_BRAND=${storeBrandJson};</script>\n${pwaHeadTags}\n${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}\n${ssrProdGuard}`
+        `<script>window.DT_BRAND=${storeBrandJson};</script>\n${pwaHeadTags}\n${promotedHeaderCss}\n${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}\n${ssrProdGuard}`
     );
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     // Immutable JS assets need a new URL on every exported storefront surface.
