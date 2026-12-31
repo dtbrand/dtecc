@@ -322,4 +322,20 @@ await test('anti-FOUC (W226/W227): header right-side, AI drawer, checkout overla
     assert.ok(wSrc.includes('promotedHeaderCss'), 'dt-shared-shop-header.css promoted into <head>');
 });
 
+// 14. Wave 228 video optimizer real-HD quality presets (no pixelated 600-900kbps crushing)
+await test('video quality (W228): real-HD 1080p/3.2Mbps presets, 30fps, 128kbps audio & no double-compress', () => {
+    const optSrc = fs.readFileSync('admin/assets/js/media-optimizer.js', 'utf8');
+    const deepSrc = fs.readFileSync('admin/assets/js/media-deep-optimizer.js', 'utf8');
+    assert.ok(deepSrc.includes('videoMaxWidth: 1080, videoBitsPerSecond: 3200000'), 'balanced preset is real-HD 1080p 3.2Mbps');
+    assert.ok(deepSrc.includes('videoMaxWidth: 720, videoBitsPerSecond: 1800000'), 'ultra_light floor is crisp 720p 1.8Mbps');
+    assert.ok(deepSrc.includes('videoMaxWidth: 1080, videoBitsPerSecond: 4800000'), 'studio_crisp is 1080p 4.8Mbps');
+    assert.ok(optSrc.includes('minFloorBps = preset.maxShortEdge >= 1080 ? 2200000 : 1400000'), 'bitrate floor prevents crushing');
+    assert.ok(!optSrc.includes('380000'), 'old 380kbps crusher removed');
+    assert.ok(!deepSrc.includes('420000'), 'old 420kbps crusher removed');
+    assert.ok(deepSrc.includes('force: Boolean(cfg.force)'), 'no blind Pass-2 double compression');
+    assert.ok(deepSrc.includes("imageSmoothingQuality = 'high'"), 'high-quality canvas scaling enabled');
+    assert.ok(optSrc.includes('12 * 1024 * 1024') && deepSrc.includes('12 * 1024 * 1024'), 'smart-skip protects clean <=12MB HD clips');
+    assert.ok(optSrc.includes('128000') && deepSrc.includes('128000'), 'crisp 128kbps audio');
+});
+
 console.log(`ALL WAVE 215 MASTER CHECKLIST TESTS PASS (${passed}/${passed})`);

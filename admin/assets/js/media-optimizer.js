@@ -270,12 +270,12 @@
         var s =
             typeof window.dtGetDeepOptSettings === 'function'
                 ? window.dtGetDeepOptSettings()
-                : { preset: 'balanced', config: { videoMaxWidth: 720, videoBitsPerSecond: 900000 } };
+                : { preset: 'balanced', config: { videoMaxWidth: 1080, videoBitsPerSecond: 3200000 } };
         var sc = (s && s.config) || {};
-        var maxShortEdge = Number((cfg && (cfg.maxWidth || cfg.videoMaxWidth)) || sc.videoMaxWidth || 720);
-        var videoBitsPerSecond = Number((cfg && cfg.videoBitsPerSecond) || sc.videoBitsPerSecond || 900000);
-        var audioBitsPerSecond = Number((cfg && cfg.audioBitsPerSecond) || (s.preset === 'ultra_light' ? 40000 : 48000));
-        var fps = Number((cfg && cfg.fps) || 24);
+        var maxShortEdge = Number((cfg && (cfg.maxWidth || cfg.videoMaxWidth)) || sc.videoMaxWidth || 1080);
+        var videoBitsPerSecond = Number((cfg && cfg.videoBitsPerSecond) || sc.videoBitsPerSecond || 3200000);
+        var audioBitsPerSecond = Number((cfg && cfg.audioBitsPerSecond) || (s.preset === 'ultra_light' ? 96000 : 128000));
+        var fps = Number((cfg && cfg.fps) || 30);
         return {
             preset: s.preset || 'balanced',
             maxShortEdge: maxShortEdge,
@@ -398,8 +398,8 @@
 
                 var srcMbps = (originalSize * 8) / (dur * 1000000);
                 var shortEdge = Math.min(vw, vh);
-                // Smart skip if clip is already compact HD with low bitrate
-                if (!cfg.force && shortEdge <= preset.maxShortEdge && srcMbps > 0 && srcMbps <= (preset.videoBitsPerSecond / 1000000) * 1.05 && originalSize <= 2.5 * 1024 * 1024) {
+                // Smart skip if clip is already real-HD with clean bitrate (prevents quality loss / pixelation!)
+                if (!cfg.force && shortEdge <= preset.maxShortEdge && srcMbps > 0 && srcMbps <= (preset.videoBitsPerSecond / 1000000) * 1.15 && originalSize <= 12 * 1024 * 1024) {
                     return finish(unchanged('already_low_bitrate'));
                 }
 
@@ -435,10 +435,11 @@
                 } catch (_e) {}
 
                 var hasAudio = stream.getAudioTracks().length > 0;
-                // Cap target bitrate strictly below source bitrate so output is guaranteed much lighter
+                // Preserve real silk/zari sharpness: cap bloated sources while enforcing crisp minimum floor
                 var targetBps = preset.videoBitsPerSecond;
+                var minFloorBps = preset.maxShortEdge >= 1080 ? 2200000 : 1400000;
                 if (srcMbps > 0) {
-                    targetBps = Math.max(380000, Math.min(targetBps, Math.round(srcMbps * 1000000 * 0.62)));
+                    targetBps = Math.max(minFloorBps, Math.min(targetBps, Math.round(srcMbps * 1000000 * 0.78)));
                 }
 
                 try {

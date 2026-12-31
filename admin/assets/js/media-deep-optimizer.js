@@ -33,9 +33,9 @@
     var queuedUrls = {};
 
     var PRESETS = {
-        ultra_light: { label: 'Ultra Light', maxWidth: 1200, quality: 0.62, videoMaxWidth: 540, videoBitsPerSecond: 600000 },
-        balanced: { label: 'Balanced', maxWidth: 1440, quality: 0.72, videoMaxWidth: 720, videoBitsPerSecond: 900000 },
-        studio_crisp: { label: 'Studio Crisp', maxWidth: 1600, quality: 0.8, videoMaxWidth: 720, videoBitsPerSecond: 1350000 },
+        ultra_light: { label: 'Ultra Light (HD)', maxWidth: 1200, quality: 0.72, videoMaxWidth: 720, videoBitsPerSecond: 1800000 },
+        balanced: { label: 'Balanced (Real HD)', maxWidth: 1440, quality: 0.80, videoMaxWidth: 1080, videoBitsPerSecond: 3200000 },
+        studio_crisp: { label: 'Studio Crisp (Master HD)', maxWidth: 1600, quality: 0.86, videoMaxWidth: 1080, videoBitsPerSecond: 4800000 },
     };
 
     window.dtGetDeepOptSettings = function () {
@@ -343,8 +343,15 @@
                 if (!vw || !vh || dur <= 0 || dur > 90) {
                     return finish(skip('duration_out_of_range'));
                 }
-                var maxDim = Number(cfg.maxWidth || 720);
-                var scale = Math.min(1, maxDim / Math.min(vw, vh));
+                var maxDim = Number(cfg.maxWidth || 1080);
+                var shortEdge = Math.min(vw, vh);
+                var targetBps = Number(cfg.videoBitsPerSecond || 3200000);
+                var srcMbps = (oldSize * 8) / (dur * 1000000);
+                // Smart skip already-crisp low-bitrate HD videos so we never double-compress & ruin quality
+                if (!cfg.force && shortEdge <= maxDim && srcMbps > 0 && srcMbps <= (targetBps / 1000000) * 1.15 && oldSize <= 12 * 1024 * 1024) {
+                    return finish(skip('already_optimal_quality'));
+                }
+                var scale = Math.min(1, maxDim / shortEdge);
                 var cw = Math.max(2, Math.round((vw * scale) / 2) * 2);
                 var ch = Math.max(2, Math.round((vh * scale) / 2) * 2);
 
@@ -355,8 +362,10 @@
                 if (!ctx || typeof canvas.captureStream !== 'function') {
                     return finish(skip('canvas_stream_unavailable'));
                 }
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
 
-                var stream = canvas.captureStream(24);
+                var stream = canvas.captureStream(30);
                 try {
                     if (typeof vid.captureStream === 'function') {
                         var vStream = vid.captureStream();
@@ -366,12 +375,15 @@
                     }
                 } catch (_e) {}
 
-                var targetBps = Number(cfg.videoBitsPerSecond || 1350000);
+                var minFloorBps = maxDim >= 1080 ? 2200000 : 1400000;
+                if (srcMbps > 0) {
+                    targetBps = Math.max(minFloorBps, Math.min(targetBps, Math.round(srcMbps * 1000000 * 0.78)));
+                }
                 try {
                     recorder = new MediaRecorder(stream, {
                         mimeType: mime,
                         videoBitsPerSecond: targetBps,
-                        audioBitsPerSecond: 64000,
+                        audioBitsPerSecond: 128000,
                     });
                 } catch (_e) {
                     return finish(skip('recorder_init_failed'));
@@ -484,11 +496,11 @@
                 }
                 onProgress({ phase: 'optimizing', pct: 20, message: cfg.force ? 'Force re-compressing video…' : 'Deep compressing video…' });
                 optResult = await window.dtDeepOptimizeVideo(origBlob, {
-                    force: true,
-                    maxWidth: cfg.videoMaxWidth || sCfg.videoMaxWidth || 720,
+                    force: Boolean(cfg.force),
+                    maxWidth: cfg.videoMaxWidth || sCfg.videoMaxWidth || 1080,
                     videoBitsPerSecond: cfg.force
-                        ? Math.max(420000, Math.round((cfg.videoBitsPerSecond || sCfg.videoBitsPerSecond || 900000) * 0.85))
-                        : (cfg.videoBitsPerSecond || sCfg.videoBitsPerSecond || 900000),
+                        ? Math.max(1800000, Math.round((cfg.videoBitsPerSecond || sCfg.videoBitsPerSecond || 3200000) * 0.88))
+                        : (cfg.videoBitsPerSecond || sCfg.videoBitsPerSecond || 3200000),
                     minRatio: cfg.force ? 0.96 : MIN_VIDEO_SAVING_RATIO,
                     onProgress: function (vp) {
                         onProgress({ phase: 'optimizing', pct: 20 + Math.round(vp * 0.6), message: 'Compressing video ' + vp + '%…' });
