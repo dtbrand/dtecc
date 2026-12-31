@@ -1877,29 +1877,33 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                                             client_id: mcpClientId,
                                             client_secret: mcpSecret,
                                         });
-                                        let tokRes = await fetch(tokUrl, {
-                                            method: 'POST',
-                                            headers: {
-                                                'Content-Type': 'application/x-www-form-urlencoded',
-                                                Accept: 'application/json',
-                                            },
-                                            body: tokBody.toString(),
-                                            signal: tCtrl.signal,
-                                        });
-                                        if (tokRes.status === 401) {
-                                            const basicAuth = btoa(`${mcpClientId}:${mcpSecret}`);
+                                        let tokRes;
+                                        try {
                                             tokRes = await fetch(tokUrl, {
                                                 method: 'POST',
                                                 headers: {
-                                                    Authorization: `Basic ${basicAuth}`,
                                                     'Content-Type': 'application/x-www-form-urlencoded',
                                                     Accept: 'application/json',
                                                 },
-                                                body: 'grant_type=client_credentials',
+                                                body: tokBody.toString(),
                                                 signal: tCtrl.signal,
                                             });
+                                            if (tokRes.status === 401) {
+                                                const basicAuth = btoa(`${mcpClientId}:${mcpSecret}`);
+                                                tokRes = await fetch(tokUrl, {
+                                                    method: 'POST',
+                                                    headers: {
+                                                        Authorization: `Basic ${basicAuth}`,
+                                                        'Content-Type': 'application/x-www-form-urlencoded',
+                                                        Accept: 'application/json',
+                                                    },
+                                                    body: 'grant_type=client_credentials',
+                                                    signal: tCtrl.signal,
+                                                });
+                                            }
+                                        } finally {
+                                            clearTimeout(tTimer);
                                         }
-                                        clearTimeout(tTimer);
                                         if (tokRes.ok) {
                                             mcpStatus = 'connected';
                                             mcpNote = ' • MCP OAuth connected!';

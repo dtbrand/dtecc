@@ -359,11 +359,19 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         const isUnauthTrack = action === 'track_order' && !session.user && !session.isAdmin;
         if (isUnauthTrack) {
             const clientIp = request.headers.get('cf-connecting-ip') || 'unknown';
-            const rl = await checkRateLimit(env, `track_ord:${clientIp}`, 20, 300).catch(() => ({ allowed: true }));
-            if (rl && rl.allowed === false) {
+            const rl = await checkRateLimit(env, `track_ord:${clientIp}`, 20, 300).catch(() => ({
+                limited: false,
+                retryAfter: 0,
+            }));
+            if (rl && rl.limited) {
                 return jsonResponse(
-                    { success: false, error: 'Too many tracking attempts. Please wait a few minutes and try again.' },
-                    429
+                    {
+                        success: false,
+                        rate_limited: true,
+                        error: `Too many tracking attempts. Please wait ${rl.retryAfter || 60} seconds and try again.`,
+                    },
+                    429,
+                    { 'retry-after': String(rl.retryAfter || 60) }
                 );
             }
         }

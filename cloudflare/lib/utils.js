@@ -261,6 +261,16 @@ export async function checkRateLimit(env, key, maxAttempts = 5, windowSec = 300)
             // Fall through to memory fallback
         }
     }
+    if (memRateLimit.size >= 5000 && !memRateLimit.has(cleanKey)) {
+        for (const [k, v] of memRateLimit) {
+            if (!v || v.resetAt <= now) memRateLimit.delete(k);
+        }
+        while (memRateLimit.size >= 5000) {
+            const oldestKey = memRateLimit.keys().next().value;
+            if (oldestKey === undefined) break;
+            memRateLimit.delete(oldestKey);
+        }
+    }
     const cur = memRateLimit.get(cleanKey) || { count: 0, resetAt: now + windowSec };
     if (cur.resetAt <= now) {
         cur.count = 0;

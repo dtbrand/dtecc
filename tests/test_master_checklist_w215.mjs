@@ -1,0 +1,309 @@
+/**
+ * Isolated Master Checklist Regression Tests (Wave 215)
+ * Verifies real source implementations without touching production, network, or live D1.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import gzipPkg from 'node:zlib';
+import { execFileSync } from 'node:child_process';
+import { buildCookieHeader, checkRateLimit } from '../cloudflare/lib/utils.js';
+
+let passed = 0;
+async function test(name, fn) {
+    await fn();
+    passed++;
+    console.log(`  [PASS] ${name}`);
+}
+
+console.log('=== DT BRAND MASTER CHECKLIST ISOLATED REGRESSION SUITE (W215) ===');
+
+// 1. Search debounce, IME composition, clear-while-pending & late response (REAL assets/js/header.js)
+await test('header.js: debounce (320ms), IME guard, clear-while-pending & late response stays gone', async () => {
+    const src = fs.readFileSync('assets/js/header.js', 'utf8');
+    const makeEl = (extra = {}) => {
+        const listeners = {};
+        return {
+            value: '',
+            style: { display: 'none' },
+            innerHTML: '',
+            listeners,
+            addEventListener(type, fn) {
+                (listeners[type] = listeners[type] || []).push(fn);
+            },
+            dispatch(type, evt = {}) {
+                for (const fn of listeners[type] || []) fn.call(this, evt);
+            },
+            focus() {},
+            click() {
+                this.dispatch('click', {});
+            },
+            closest() {
+                return null;
+            },
+            ...extra,
+        };
+    };
+
+    const searchInput = makeEl();
+    const catSelect = makeEl({ value: 'All' });
+    const suggestionsBox = makeEl();
+    const clearBtn = makeEl();
+    const submitBtn = makeEl();
+    const docListeners = {};
+    const pendingResolvers = [];
+    const fetchCalls = [];
+    const timers = new Map();
+    let timerId = 1;
+    let navigatedTo = null;
+
+    const elements = {
+        dtSearchInput: searchInput,
+        dtSearchCatSelect: catSelect,
+        dtSearchSuggestions: suggestionsBox,
+        dtSearchClear: clearBtn,
+        dtSearchSubmit: submitBtn,
+    };
+
+    const sandbox = {
+        window: {
+            location: {
+                set href(v) {
+                    navigatedTo = v;
+                },
+                get href() {
+                    return navigatedTo || 'http://127.0.0.1/';
+                },
+            },
+            matchMedia: () => ({ matches: false }),
+        },
+        document: {
+            getElementById: (id) => elements[id] || null,
+            addEventListener: (t, fn) => {
+                (docListeners[t] = docListeners[t] || []).push(fn);
+            },
+        },
+        AbortController: class {
+            constructor() {
+                this.signal = { aborted: false };
+            }
+            abort() {
+                this.signal.aborted = true;
+            }
+        },
+        setTimeout: (fn, ms) => {
+            const id = timerId++;
+            timers.set(id, { fn, ms });
+            return id;
+        },
+        clearTimeout: (id) => timers.delete(id),
+        setInterval: () => 0,
+        clearInterval: () => {},
+        fetch: (url, opts) =>
+            new Promise((resolve) => {
+                fetchCalls.push({ url, signal: opts?.signal });
+                pendingResolvers.push(() =>
+                    resolve({
+                        json: async () => ({
+                            data: { products: [{ id: 1, name: 'STALE SILK SAREE', price: 1999, image: '/a.webp' }] },
+                        }),
+                    })
+                );
+            }),
+        encodeURIComponent,
+        console,
+    };
+    vm.runInNewContext(src, sandbox);
+    for (const fn of docListeners.DOMContentLoaded || []) fn();
+
+    // IME composition must NOT schedule search or submit on Enter
+    searchInput.dispatch('compositionstart');
+    searchInput.value = 'सिल्क';
+    searchInput.dispatch('input', { isComposing: true });
+    searchInput.dispatch('keydown', { key: 'Enter', isComposing: true });
+    assert.equal(timers.size, 0, 'IME input must not schedule debounce timer');
+    assert.equal(navigatedTo, null, 'IME Enter must not submit navigation');
+    searchInput.dispatch('compositionend');
+    assert.equal(timers.size, 1, 'compositionend schedules debounced search');
+    assert.equal([...timers.values()][0].ms, 320, 'debounce window is 320ms');
+    timers.clear();
+
+    // Rapid typing "silk saree" coalesces into ONE pending request
+    for (const partial of ['s', 'si', 'silk', 'silk s', 'silk saree']) {
+        searchInput.value = partial;
+        searchInput.dispatch('input', { isComposing: false });
+    }
+    assert.equal(timers.size, 1, 'rapid typing coalesces to a single timer');
+    const [pendingTimer] = [...timers.values()];
+    timers.clear();
+    pendingTimer.fn();
+    assert.equal(fetchCalls.length, 1, 'fires exactly one fetch after debounce');
+    assert.match(fetchCalls[0].url, /silk%20saree/);
+
+    // Clear while fetch is pending MUST abort & clear DOM
+    clearBtn.click();
+    assert.equal(fetchCalls[0].signal.aborted, true, 'clear aborts in-flight fetch');
+    assert.equal(searchInput.value, '');
+    assert.equal(suggestionsBox.innerHTML, '');
+    assert.equal(suggestionsBox.style.display, 'none');
+
+    // Late response resolves AFTER clear -> old results MUST stay gone
+    pendingResolvers[0]();
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    assert.equal(suggestionsBox.innerHTML, '', 'late stale results must stay gone after clear');
+    assert.equal(suggestionsBox.style.display, 'none', 'suggestions dropdown stays hidden after clear');
+});
+
+// 2. dt-shared-drawer-helpers.js bumps activeSuggSeq on short-query abort
+await test('dt-shared-drawer-helpers.js: increments activeSuggSeq when aborting short query', () => {
+    const src = fs.readFileSync('assets/js/dt-shared-drawer-helpers.js', 'utf8');
+    const m = src.match(/if \(cleanQ\.length > 0 && cleanQ\.length < 3\) \{[\s\S]{0,260}\}/);
+    assert.ok(m, 'short-query guard found');
+    assert.ok(m[0].includes('activeSuggSeq++'), 'activeSuggSeq++ prevents stale hint overwrite');
+    assert.ok(m[0].includes('activeSuggController.abort()'), 'aborts pending suggestion controller');
+});
+
+// 3. Database indexing & EXPLAIN QUERY PLAN on real cloudflare/schema.sql (isolated :memory:)
+await test('schema.sql: core storefront/CRM queries use explicit indexes (no full scans)', () => {
+    const py = `
+import sqlite3, pathlib, json
+con = sqlite3.connect(":memory:")
+con.executescript(pathlib.Path("cloudflare/schema.sql").read_text())
+checks = [
+  ("products_status", "SELECT id FROM products WHERE status = 'active' ORDER BY id DESC LIMIT 24"),
+  ("orders_customer", "SELECT id FROM orders WHERE customer_id = 1 ORDER BY created_at DESC LIMIT 20"),
+  ("orders_phone", "SELECT id FROM orders WHERE customer_phone = '9876543210' ORDER BY id DESC LIMIT 20"),
+  ("variants_product", "SELECT id FROM product_variants WHERE product_id = 19"),
+  ("wallet_customer", "SELECT id FROM wallet_transactions WHERE customer_id = 1 ORDER BY id DESC LIMIT 20"),
+]
+out = {}
+for name, sql in checks:
+  plan = " | ".join(r[3] for r in con.execute("EXPLAIN QUERY PLAN " + sql))
+  out[name] = plan
+print(json.dumps(out))
+`;
+    const res = JSON.parse(execFileSync('python3', ['-c', py], { encoding: 'utf8' }));
+    for (const [name, plan] of Object.entries(res)) {
+        assert.match(plan, /USING (COVERING )?INDEX/i, `Query ${name} must use an index, got: ${plan}`);
+    }
+});
+
+// 4. Brotli beats raw & gzip on real built assets in cloudflare/public/
+await test('compression: Brotli beats raw & gzip on built HTML/CSS/JS', () => {
+    for (const file of [
+        'cloudflare/public/_pages/index.html',
+        'cloudflare/public/_pages/shop.html',
+        'cloudflare/public/assets/css/footer.css',
+        'cloudflare/public/assets/js/dt-storefront-live.js',
+    ]) {
+        const raw = fs.readFileSync(file);
+        const gz = gzipPkg.gzipSync(raw, { level: 6 });
+        const br = execFileSync('brotli', ['-q', '6', '-c'], { input: raw });
+        assert.ok(br.length < gz.length && gz.length < raw.length, `${file}: raw=${raw.length} gz=${gz.length} br=${br.length}`);
+    }
+});
+
+// 5. Secure cookies (HttpOnly, Secure, SameSite=Lax, Path=/, Max-Age=0 logout)
+await test('cookies: buildCookieHeader enforces Secure, HttpOnly, SameSite=Lax & Max-Age=0 clear', () => {
+    const c = buildCookieHeader('dt_session', 'tok_abc', 3600, true);
+    assert.match(c, /Path=\//);
+    assert.match(c, /SameSite=Lax/);
+    assert.match(c, /;\s*Secure/);
+    assert.match(c, /;\s*HttpOnly/);
+    assert.match(c, /Max-Age=3600/);
+    const clr = buildCookieHeader('dt_session', '', 0, true);
+    assert.match(clr, /Max-Age=0/);
+});
+
+// 6. Rate limiter throttling (isolated in-memory KV/D1 double)
+await test('rate limit: checkRateLimit blocks after maxAttempts with retryAfter', async () => {
+    const store = new Map();
+    const env = {
+        KV: {
+            async get(k) {
+                return store.get(k) || null;
+            },
+            async put(k, v) {
+                store.set(k, v);
+            },
+        },
+    };
+    const r1 = await checkRateLimit(env, 'test_login:127.0.0.1:a@b.c', 2, 60);
+    const r2 = await checkRateLimit(env, 'test_login:127.0.0.1:a@b.c', 2, 60);
+    const r3 = await checkRateLimit(env, 'test_login:127.0.0.1:a@b.c', 2, 60);
+    assert.equal(r1.limited, false);
+    assert.equal(r1.remaining, 1);
+    assert.equal(r2.limited, false);
+    assert.equal(r2.remaining, 0);
+    assert.equal(r3.limited, true);
+    assert.ok(Number(r3.retryAfter) > 0, 'retryAfter must be positive when blocked');
+});
+
+// 7. Shipping timeout cleanup guard (ALL 5 Delhivery AbortController timers cleared in finally)
+await test('shipping.js: all 5 Delhivery fetch calls clear abort timer in finally block', () => {
+    const src = fs.readFileSync('cloudflare/lib/routes/shipping.js', 'utf8');
+    const finallyCount = (src.match(/finally\s*\{\s*clearTimeout\(timer\);\s*\}/g) || []).length;
+    assert.equal(finallyCount, 5, `Expected 5 finally timer cleanups in shipping.js, got ${finallyCount}`);
+});
+
+// 10. DT Brand pricing/role, atomic stock & idempotency guards
+await test('DT acceptance: full_set role gate, atomic stock >= check, idempotency & WA HMAC', () => {
+    const utilsSrc = fs.readFileSync('cloudflare/lib/utils.js', 'utf8');
+    const ordersSrc = fs.readFileSync('cloudflare/lib/routes/orders.js', 'utf8');
+    const paySrc = fs.readFileSync('cloudflare/lib/routes/payments.js', 'utf8');
+    assert.match(utilsSrc, /sellingType === 'full_set' && !\['retailer', 'wholesale', 'admin'\]\.includes\(role\)/);
+    assert.match(ordersSrc, /UPDATE products SET stock_qty = stock_qty - \? WHERE id = \? AND stock_qty >= \?/);
+    assert.match(ordersSrc, /FROM order_idempotency WHERE scope = 'checkout'/);
+    assert.match(paySrc, /x-hub-signature-256/);
+    assert.match(paySrc, /timingSafeEqualStr\(token, expectedToken\)/);
+});
+
+// 8. N+1 guard check: orders/utils/api-handlers/b2b-portal batch-query related rows
+await test('N+1 guard: order_items, product_media & product_variants use batched IN (...) queries', () => {
+    const utilsSrc = fs.readFileSync('cloudflare/lib/utils.js', 'utf8');
+    const ordersSrc = fs.readFileSync('cloudflare/lib/routes/orders.js', 'utf8');
+    const apiSrc = fs.readFileSync('cloudflare/lib/api-handlers.js', 'utf8');
+    const b2bSrc = fs.readFileSync('cloudflare/lib/routes/b2b-portal.js', 'utf8');
+    assert.match(utilsSrc, /WHERE oi\.order_id IN \(/i, 'utils.js enrichB2bOrders batches order_items');
+    assert.match(ordersSrc, /WHERE oi\.order_id IN \(/i, 'orders.js batches order_items reads');
+    assert.match(apiSrc, /FROM product_media WHERE product_id IN \(/i, 'api-handlers.js batches product_media');
+    assert.match(b2bSrc, /WHERE pv\.product_id IN \(/i, 'b2b-portal.js batches product_variants');
+});
+
+// 9. P1 regression: b2b-portal.js track_order MUST check rl.limited (not nonexistent rl.allowed)
+await test('security regression: b2b-portal.js checks rl.limited with retry-after on track_order', () => {
+    const b2bSrc = fs.readFileSync('cloudflare/lib/routes/b2b-portal.js', 'utf8');
+    assert.ok(!b2bSrc.includes('rl.allowed'), 'must never check nonexistent rl.allowed property');
+    assert.match(b2bSrc, /checkRateLimit\(env, `track_ord:\$\{clientIp\}`[\s\S]{0,220}if \(rl && rl\.limited\)/);
+    assert.match(b2bSrc, /'retry-after':\s*String\(rl\.retryAfter/);
+});
+
+// 11. admin-reports.js timer cleanup, media upload MIME/size cap & B2B reduced-motion a11y
+await test('resilience/a11y/uploads: admin-reports finally timer, MIME/size cap & B2B reduced-motion', () => {
+    const arSrc = fs.readFileSync('cloudflare/lib/routes/admin-reports.js', 'utf8');
+    const msSrc = fs.readFileSync('cloudflare/lib/routes/media-storage.js', 'utf8');
+    assert.match(arSrc, /finally\s*\{\s*clearTimeout\(tTimer\);\s*\}/);
+    assert.match(msSrc, /allowedMimeExts/);
+    assert.match(msSrc, /MAX_UPLOAD_MB/);
+    for (const css of ['assets/css/reseller.css', 'assets/css/retailer.css', 'assets/css/wholesale.css']) {
+        assert.match(fs.readFileSync(css, 'utf8'), /@media \(prefers-reduced-motion: reduce\)/, `${css} respects reduced motion`);
+    }
+});
+
+// 12. memRateLimit KV-fallback bounded pruning & notification retry cap
+await test('scaling/resilience: memRateLimit bounds map size & notifications cap retries at 5', async () => {
+    const utilsSrc = fs.readFileSync('cloudflare/lib/utils.js', 'utf8');
+    const notifSrc = fs.readFileSync('cloudflare/lib/routes/notifications.js', 'utf8');
+    assert.match(utilsSrc, /memRateLimit\.size >= 5000/);
+    assert.match(notifSrc, /retry_count \|\| 0\) >= 5/);
+    // Fallback without env.KV still enforces limit & retryAfter
+    const k = `mem_fb_test:${Date.now()}`;
+    const a = await checkRateLimit({}, k, 1, 60);
+    const b = await checkRateLimit({}, k, 1, 60);
+    assert.equal(a.limited, false);
+    assert.equal(b.limited, true);
+    assert.ok(b.retryAfter > 0);
+});
+
+console.log(`ALL WAVE 215 MASTER CHECKLIST TESTS PASS (${passed}/${passed})`);

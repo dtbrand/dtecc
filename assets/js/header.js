@@ -48,6 +48,21 @@
         var debounceTimeout = null;
         var activeSearchController = null;
         var activeSearchSeq = 0;
+        var isComposing = false;
+
+        function cancelPendingSearch() {
+            clearTimeout(debounceTimeout);
+            debounceTimeout = null;
+            activeSearchSeq++;
+            if (activeSearchController && typeof activeSearchController.abort === 'function') {
+                try {
+                    activeSearchController.abort();
+                } catch {
+                    // AbortError or unsupported AbortController ignored
+                }
+            }
+            activeSearchController = null;
+        }
 
         function escHdrHtml(v) {
             return String(v == null ? '' : v)
@@ -162,24 +177,51 @@
                 });
         }
 
-        searchInput.addEventListener('input', function () {
+        searchInput.addEventListener('compositionstart', function () {
+            isComposing = true;
+            clearTimeout(debounceTimeout);
+        });
+
+        searchInput.addEventListener('compositionend', function () {
+            isComposing = false;
             var val = this.value.trim();
             if (clearBtn) clearBtn.style.display = val.length ? 'flex' : 'none';
-
             clearTimeout(debounceTimeout);
             debounceTimeout = setTimeout(function () {
                 performSearch(val);
             }, 320);
         });
 
+        searchInput.addEventListener('input', function (e) {
+            var val = this.value.trim();
+            if (clearBtn) clearBtn.style.display = val.length ? 'flex' : 'none';
+            if (isComposing || (e && e.isComposing)) {
+                clearTimeout(debounceTimeout);
+                return;
+            }
+            clearTimeout(debounceTimeout);
+            if (!val) {
+                cancelPendingSearch();
+                suggestionsBox.style.display = 'none';
+                suggestionsBox.innerHTML = '';
+                return;
+            }
+            debounceTimeout = setTimeout(function () {
+                performSearch(val);
+            }, 320);
+        });
+
         searchInput.addEventListener('focus', function () {
+            if (isComposing) return;
             performSearch(this.value.trim());
         });
 
         if (clearBtn) {
             clearBtn.addEventListener('click', function () {
+                cancelPendingSearch();
                 searchInput.value = '';
                 this.style.display = 'none';
+                suggestionsBox.innerHTML = '';
                 suggestionsBox.style.display = 'none';
                 searchInput.focus();
             });
@@ -187,6 +229,7 @@
 
         if (submitBtn) {
             submitBtn.addEventListener('click', function () {
+                cancelPendingSearch();
                 var q = searchInput.value.trim();
                 var cat = catSelect ? catSelect.value : 'All';
                 window.location.href =
@@ -195,9 +238,12 @@
         }
 
         searchInput.addEventListener('keydown', function (e) {
+            if (e.isComposing || isComposing || e.keyCode === 229) return;
             if (e.key === 'Enter') {
+                cancelPendingSearch();
                 if (submitBtn) submitBtn.click();
             } else if (e.key === 'Escape') {
+                cancelPendingSearch();
                 suggestionsBox.style.display = 'none';
             }
         });
@@ -237,6 +283,7 @@
                 if (q) window.location.href = '/shop.php?search=' + encodeURIComponent(q);
             });
             input.addEventListener('keydown', function (e) {
+                if (e.isComposing || e.keyCode === 229) return;
                 if (e.key === 'Enter') submitBtn.click();
             });
         }

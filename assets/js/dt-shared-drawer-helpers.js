@@ -498,9 +498,11 @@ if (typeof window.closeWishlistDrawer !== 'function') {
         if (!targetContainer) return;
         var cleanQ = String(query || '').trim().slice(0, 80);
         if (cleanQ.length > 0 && cleanQ.length < 3) {
+            activeSuggSeq++;
             if (activeSuggController && typeof activeSuggController.abort === 'function') {
                 try { activeSuggController.abort(); } catch (e) {}
             }
+            activeSuggController = null;
             renderHintPanel(targetContainer, cleanQ, isMobile, 3 - cleanQ.length);
             return;
         }

@@ -1943,11 +1943,11 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/css\/footer\.css(?:\?[^"']*)?/g,
         '/assets/css/footer.css?v=crm48');
     html = html.replace(/\/assets\/css\/reseller\.css(?:\?[^"']*)?/g,
-        '/assets/css/reseller.css?v=lc22');
+        '/assets/css/reseller.css?v=lc23');
     html = html.replace(/\/assets\/css\/retailer\.css(?:\?[^"']*)?/g,
-        '/assets/css/retailer.css?v=lc10');
+        '/assets/css/retailer.css?v=lc11');
     html = html.replace(/\/assets\/css\/wholesale\.css(?:\?[^"']*)?/g,
-        '/assets/css/wholesale.css?v=lc11');
+        '/assets/css/wholesale.css?v=lc12');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
         '/assets/js/reseller.js?v=lc41');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,

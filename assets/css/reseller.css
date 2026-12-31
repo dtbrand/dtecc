@@ -12425,3 +12425,13 @@ svg.ws-smart-input-icon,
 #wsOrderScopeBar > button:active {
     transform: scale(0.96) !important;
 }
+
+/* Accessibility: respect OS Reduced Motion preference (zero change when unset) */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

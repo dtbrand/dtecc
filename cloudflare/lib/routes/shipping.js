@@ -117,12 +117,16 @@ async function handleShipping(request, url, env, session, path) {
                         : 'https://track.delhivery.com';
                 const ctrl = new AbortController();
                 const timer = setTimeout(() => ctrl.abort(), 5000);
-                const dRes = await fetch(`${dlvBase}/c/api/pin-codes/json/?filter_codes=${pincode}`, {
-                    method: 'GET',
-                    headers: { Authorization: `Token ${dlvToken}`, Accept: 'application/json' },
-                    signal: ctrl.signal,
-                });
-                clearTimeout(timer);
+                let dRes;
+                try {
+                    dRes = await fetch(`${dlvBase}/c/api/pin-codes/json/?filter_codes=${pincode}`, {
+                        method: 'GET',
+                        headers: { Authorization: `Token ${dlvToken}`, Accept: 'application/json' },
+                        signal: ctrl.signal,
+                    });
+                } finally {
+                    clearTimeout(timer);
+                }
                 if (dRes.ok) {
                     const dj = await dRes.json().catch(() => ({}));
                     const pc = dj?.delivery_codes?.[0]?.postal_code;
@@ -410,12 +414,16 @@ async function handleShipping(request, url, env, session, path) {
                 const ctrl = new AbortController();
                 const timer = setTimeout(() => ctrl.abort(), 12000);
                 const slipUrl = `${dlvBase}/api/p/packing_slip?wbns=${encodeURIComponent(awb)}&pdf=true`;
-                const resp = await fetch(slipUrl, {
-                    method: 'GET',
-                    headers: { Authorization: `Token ${dlvToken}`, Accept: 'application/json,application/pdf' },
-                    signal: ctrl.signal,
-                });
-                clearTimeout(timer);
+                let resp;
+                try {
+                    resp = await fetch(slipUrl, {
+                        method: 'GET',
+                        headers: { Authorization: `Token ${dlvToken}`, Accept: 'application/json,application/pdf' },
+                        signal: ctrl.signal,
+                    });
+                } finally {
+                    clearTimeout(timer);
+                }
                 const ct = String(resp.headers.get('content-type') || '').toLowerCase();
                 if (resp.ok && ct.includes('pdf')) {
                     const pdfBuf = await resp.arrayBuffer();
@@ -463,17 +471,21 @@ async function handleShipping(request, url, env, session, path) {
             try {
                 const ctrl = new AbortController();
                 const timer = setTimeout(() => ctrl.abort(), 12000);
-                const resp = await fetch(`${dlvBase}/api/p/edit`, {
-                    method: 'POST',
-                    headers: {
-                        Authorization: `Token ${dlvToken}`,
-                        'Content-Type': 'application/json',
-                        Accept: 'application/json',
-                    },
-                    body: JSON.stringify({ waybill: awb, cancellation: 'true' }),
-                    signal: ctrl.signal,
-                });
-                clearTimeout(timer);
+                let resp;
+                try {
+                    resp = await fetch(`${dlvBase}/api/p/edit`, {
+                        method: 'POST',
+                        headers: {
+                            Authorization: `Token ${dlvToken}`,
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                        },
+                        body: JSON.stringify({ waybill: awb, cancellation: 'true' }),
+                        signal: ctrl.signal,
+                    });
+                } finally {
+                    clearTimeout(timer);
+                }
                 const j = await resp.json().catch(() => ({}));
                 const ok = resp.ok && j?.status !== false;
                 await env.DB.prepare(
@@ -534,22 +546,26 @@ async function handleShipping(request, url, env, session, path) {
             try {
                 const ctrl = new AbortController();
                 const timer = setTimeout(() => ctrl.abort(), 12000);
-                const resp = await fetch(`${dlvBase}/fm/request/new/`, {
-                    method: 'POST',
-                    headers: {
-                        Authorization: `Token ${dlvToken}`,
-                        'Content-Type': 'application/json',
-                        Accept: 'application/json',
-                    },
-                    body: JSON.stringify({
-                        pickup_time: pickupTime,
-                        pickup_date: pickupDate,
-                        pickup_location: pickupLoc,
-                        expected_package_count: expectedCount,
-                    }),
-                    signal: ctrl.signal,
-                });
-                clearTimeout(timer);
+                let resp;
+                try {
+                    resp = await fetch(`${dlvBase}/fm/request/new/`, {
+                        method: 'POST',
+                        headers: {
+                            Authorization: `Token ${dlvToken}`,
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                        },
+                        body: JSON.stringify({
+                            pickup_time: pickupTime,
+                            pickup_date: pickupDate,
+                            pickup_location: pickupLoc,
+                            expected_package_count: expectedCount,
+                        }),
+                        signal: ctrl.signal,
+                    });
+                } finally {
+                    clearTimeout(timer);
+                }
                 const j = await resp.json().catch(() => ({}));
                 await env.DB.prepare(
                     'INSERT INTO shipping_audit_logs (event_type, carrier, admin_user, details, status_code) VALUES (?, ?, ?, ?, ?)'
@@ -794,17 +810,21 @@ async function handleShipping(request, url, env, session, path) {
         try {
             const ctrl = new AbortController();
             const timer = setTimeout(() => ctrl.abort(), 14000);
-            const resp = await fetch(`${dlvBase}/api/cmu/create.json`, {
-                method: 'POST',
-                headers: {
-                    Authorization: `Token ${dlvToken}`,
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                    Accept: 'application/json',
-                },
-                body: `format=json&data=${encodeURIComponent(JSON.stringify(cmuPayload))}`,
-                signal: ctrl.signal,
-            });
-            clearTimeout(timer);
+            let resp;
+            try {
+                resp = await fetch(`${dlvBase}/api/cmu/create.json`, {
+                    method: 'POST',
+                    headers: {
+                        Authorization: `Token ${dlvToken}`,
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        Accept: 'application/json',
+                    },
+                    body: `format=json&data=${encodeURIComponent(JSON.stringify(cmuPayload))}`,
+                    signal: ctrl.signal,
+                });
+            } finally {
+                clearTimeout(timer);
+            }
             const j = await resp.json().catch(() => ({}));
             const pkg = Array.isArray(j?.packages) && j.packages[0] ? j.packages[0] : null;
             let waybill = String(pkg?.waybill || '').trim();
