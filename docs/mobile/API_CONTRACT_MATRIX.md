@@ -23,7 +23,7 @@
 | `/api/wholesale.php` | GET, POST | Verified Wholesaler | POST | `DtPortalRepository` | Returns `is_logged_in: false` for guests; zero PII leak |
 | `/api/whatsapp.php` | GET, POST | Admin Staff | POST | `DtPortalRepository` | `catalog_status`, `media`, `order_invoice_pdf`, inbox actions |
 | `/api/whatsapp/audience.php` | GET | Admin Staff | No | `DtPortalRepository` | Active audience preview by role segment |
-| `/api/media/dedupe.php` | — | Admin Staff | — | Pending parity | **GAP (test_admin_master_audit):** referenced by `admin/assets/js/media-dedupe.js`, missing PHP file |
-| `/api/media/optimize.php` | — | Admin Staff | — | Pending parity | **GAP (test_admin_master_audit):** referenced by `admin/assets/js/media-deep-optimizer.js`, missing PHP file |
-| `/api/whatsapp/catalog-feed.xml` | GET | Public retail feed | No | Worker route only | **GAP (test_admin_master_audit):** exists in `cloudflare/lib/api-handlers.js`, missing PHP file |
-| `/api/whatsapp/catalog-feed.csv` | GET | Public retail feed | No | Worker route only | **GAP (test_admin_master_audit):** exists in `cloudflare/lib/api-handlers.js`, missing PHP file |
+| `/api/media/dedupe.php` | POST | Admin Staff (`products:edit`) | Yes | Worker-only route | Exists at `cloudflare/lib/routes/media-storage.js:288` (flagged by PHP-only `test_admin_master_audit.php`) |
+| `/api/media/optimize.php` | POST | Admin Staff | Yes | Worker-only route | Exists at `cloudflare/lib/routes/media-storage.js:472` (flagged by PHP-only `test_admin_master_audit.php`) |
+| `/api/whatsapp/catalog-feed.xml` | GET | Public retail feed | No | Worker-only route | Exists at `cloudflare/lib/api-handlers.js:1609` → `buildMetaCatalogFeedXml` (`whatsapp.js:873`) |
+| `/api/whatsapp/catalog-feed.csv` | GET | Public retail feed | No | Worker-only route | Exists at `cloudflare/lib/api-handlers.js:1623` → `buildMetaCatalogFeedCsv` (`whatsapp.js:905`) |

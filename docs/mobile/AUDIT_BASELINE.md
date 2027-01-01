@@ -84,7 +84,7 @@
 | `php tests/test_unit_pricing.php` | **PASS** | **71/71 passed** |
 | `php tests/test_unit_*.php` (28 suites) | **PASS** | **28/28 exited 0** (security, auth/CSRF/IDOR, inventory, payments, reports, reviews, shipping, orders, coupons, CRM, developer, integrations, notifications, audit, P0/P1/P2/P3) |
 | `php tests/test_admin_buttons_wiring.php` | **PASS** | **12/12 passed, 0 failed** |
-| `php tests/test_admin_master_audit.php` | **FAIL (real PHP/Worker gap)** | 0 missing admin links, 0 duplicate sidebar options, **4 missing PHP API files** (`api/media/dedupe.php`, `api/media/optimize.php`, `api/whatsapp/catalog-feed.xml`, `api/whatsapp/catalog-feed.csv` — Worker-only routes referenced by admin UI) |
+| `php tests/test_admin_master_audit.php` | **FAIL (PHP-only scan; Worker implemented)** | 0 missing admin links, 0 duplicate sidebar options; 4 routes flagged missing under `api/` actually exist on Cloudflare Worker (`media-storage.js:288,472`, `api-handlers.js:1609,1623`) |
 | `php scripts/check-class-loads.php` | **PASS** | 7/7 core classes OK |
 | `php -l api/search.php` + smoke | **PASS** | 0 errors; truthful empty response |
 | `flutter analyze --no-fatal-infos` | **PASS (GitHub Actions #53150524517)** | **`No issues found! (ran in 16.1s)`** |
