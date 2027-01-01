@@ -20,7 +20,8 @@
     "test:isolation": "node tests/test_isolation_boundaries.mjs",
     "test:upi": "node --test tests/direct-upi.test.mjs",
     "test:b2b": "php tests/test_b2b_api_security.php",
-    "verify": "npm run lint:worker && npm run build && npm run test:isolation && npm run test:upi && npm run test:b2b",
+    "test:search-roles": "node --test tests/test_search_role_visibility.mjs",
+    "verify": "npm run lint:worker && npm run build && npm run test:isolation && npm run test:upi && npm run test:search-roles && npm run test:b2b",
     "test:e2e": "playwright test",
     "test:ui": "playwright test tests/e2e/ui-regression.spec.js"
   },

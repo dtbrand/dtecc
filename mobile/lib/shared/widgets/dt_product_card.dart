@@ -1,0 +1,239 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../../core/config/app_config.dart';
+import '../../core/models/dt_models.dart';
+import '../../design_system/dt_luxury_widgets.dart';
+import '../../design_system/dt_svg_icons.dart';
+import '../../design_system/dt_tokens.dart';
+
+/// Exact DT Brand Product Card mirroring Wave 45 (frosted bottom-left price pill + save banner)
+/// & Wave 241 (floating frosted rating pill bottom-right on product photo).
+class DtProductCard extends StatelessWidget {
+  const DtProductCard({
+    super.key,
+    required this.product,
+    required this.isWishlisted,
+    required this.onTap,
+    required this.onQuickView,
+    required this.onToggleWishlist,
+    this.width,
+  });
+
+  final DtProduct product;
+  final bool isWishlisted;
+  final VoidCallback onTap;
+  final VoidCallback onQuickView;
+  final VoidCallback onToggleWishlist;
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) {
+    final imgUrl = AppConfig.resolveMediaUrl(product.primaryImage);
+    final showMrp = product.oldPrice > product.price && product.price > 0;
+    final saveAmount = product.saveAmount > 0
+        ? product.saveAmount
+        : (showMrp ? product.oldPrice - product.price : 0);
+
+    return SizedBox(
+      width: width,
+      child: Material(
+        color: DtColors.white,
+        borderRadius: BorderRadius.circular(DtRadii.lg),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(DtRadii.lg),
+              border: Border.all(color: DtColors.softPlatinum, width: 1),
+              boxShadow: const [
+                BoxShadow(color: Color(0x0D000000), blurRadius: 8, offset: Offset(0, 2)),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AspectRatio(
+                  aspectRatio: 3 / 4,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      DecoratedBox(
+                        decoration: const BoxDecoration(color: DtColors.offWhite2),
+                        child: imgUrl.isNotEmpty
+                            ? CachedNetworkImage(
+                                imageUrl: imgUrl,
+                                fit: BoxFit.cover,
+                                memCacheWidth: 520,
+                                placeholder: (_, __) => const Center(
+                                  child: SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(DtColors.darkGold),
+                                    ),
+                                  ),
+                                ),
+                                errorWidget: (_, __, ___) => SvgPicture.asset(
+                                  'assets/images/no-image.svg',
+                                  fit: BoxFit.contain,
+                                ),
+                              )
+                            : SvgPicture.asset(
+                                'assets/images/no-image.svg',
+                                fit: BoxFit.contain,
+                              ),
+                      ),
+                      // Top-right wishlist heart
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: GestureDetector(
+                          onTap: onToggleWishlist,
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: const Color(0xE6FFFFFF),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: DtColors.goldBorderLight),
+                            ),
+                            child: DtSvgIcons.heart(
+                              size: 15,
+                              color: isWishlisted ? DtColors.crimson : DtColors.obsidian,
+                              filled: isWishlisted,
+                            ),
+                          ),
+                        ),
+                      ),
+                      // Quick view button (accessible on touch)
+                      Positioned(
+                        top: 44,
+                        right: 8,
+                        child: GestureDetector(
+                          onTap: onQuickView,
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: const Color(0xE6FFFFFF),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: DtColors.goldBorderLight),
+                            ),
+                            child: DtSvgIcons.eye(size: 14, color: DtColors.obsidian),
+                          ),
+                        ),
+                      ),
+                      // Wave 45 frosted bottom-left price pill
+                      Positioned(
+                        left: 8,
+                        bottom: 8,
+                        child: DtFrostedPricePill(
+                          price: product.price,
+                          oldPrice: showMrp ? product.oldPrice : null,
+                          tradeOnly: product.isFullSet && !product.isPurchasable,
+                        ),
+                      ),
+                      // Wave 241 frosted bottom-right rating pill (only when truthful rating exists)
+                      if (product.rating != null && product.rating! > 0)
+                        Positioned(
+                          right: 8,
+                          bottom: 8,
+                          child: DtFrostedRatingPill(rating: product.rating!),
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 7, 8, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (product.discountPercent > 0 || saveAmount > 0)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            gradient: DtGradients.saveBanner,
+                            borderRadius: BorderRadius.circular(7),
+                            border: Border.all(color: const Color(0x5C10B981)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              if (product.discountPercent > 0)
+                                Text(
+                                  'SAVE ${product.discountPercent}%',
+                                  style: GoogleFonts.inter(
+                                    color: DtColors.saveBannerPct,
+                                    fontSize: 9.8,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.3,
+                                  ),
+                                ),
+                              if (saveAmount > 0)
+                                Flexible(
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Save ',
+                                        style: GoogleFonts.inter(
+                                          color: DtColors.saveBannerAmt,
+                                          fontSize: 9.8,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      DtRupeePrice(
+                                        amount: saveAmount,
+                                        fontSize: 9.8,
+                                        color: DtColors.saveBannerAmt,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      Text(
+                        product.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          color: DtColors.darkText,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        product.fabric.isNotEmpty
+                            ? '${product.categoryName} • ${product.fabric}'
+                            : product.categoryName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          color: DtColors.lightText,
+                          fontSize: 10.2,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -105,12 +105,20 @@ foreach ($all as $p) {
 
     $pName = (string)($p['title'] ?? ($p['name'] ?? ''));
     $pPrice = (float)($p['effective_price'] ?? ($p['price'] ?? 0));
-    $pOldPrice = (float)($p['base_price'] ?? ($p['old_price'] ?? ($p['mrp'] ?? round($pPrice * 1.35))));
+    $rawOldPrice = $p['base_price'] ?? ($p['old_price'] ?? ($p['mrp'] ?? null));
+    $pOldPrice = ($rawOldPrice !== null && is_numeric($rawOldPrice)) ? (float)$rawOldPrice : 0.0;
     $pDiscPct = ($pOldPrice > $pPrice && $pOldPrice > 0) ? (int)round((($pOldPrice - $pPrice) / $pOldPrice) * 100) : 0;
-    $pImg = !empty($p['image']) ? $p['image'] : (!empty($p['images'][0]) ? $p['images'][0] : '/assets/images/product1.png');
+    $pImg = !empty($p['image']) ? $p['image'] : (!empty($p['images'][0]) ? $p['images'][0] : '/assets/images/no-image.svg');
 
     $isTradeUser = in_array($userRole, ['admin', 'wholesale'], true);
     $wsPrice = ($isTradeUser && isset($p['wholesale_price'])) ? (float)$p['wholesale_price'] : null;
+    $pRating = (isset($p['rating']) && is_numeric($p['rating'])) ? (float)$p['rating'] : null;
+    $pStockQty = (array_key_exists('stock_qty', $p) && $p['stock_qty'] !== null && is_numeric($p['stock_qty']))
+        ? (int)$p['stock_qty']
+        : null;
+    $pInStock = array_key_exists('in_stock', $p)
+        ? (bool)$p['in_stock']
+        : ($pStockQty !== null ? $pStockQty > 0 : null);
 
     $matchedProducts[] = [
         'id' => (int)$p['id'],
@@ -128,9 +136,9 @@ foreach ($all as $p) {
         'image' => $pImg,
         'has_photo' => !empty($p['has_photo']) || !empty($p['image']),
         'badge' => (string)($p['badge'] ?? ''),
-        'rating' => (float)($p['rating'] ?? 4.8),
-        'in_stock' => (bool)($p['in_stock'] ?? true),
-        'stock_qty' => (int)($p['stock_qty'] ?? 50),
+        'rating' => $pRating,
+        'in_stock' => $pInStock,
+        'stock_qty' => $userRole === 'admin' ? $pStockQty : null,
         'url' => '/product.php?id=' . (int)$p['id']
     ];
 }
@@ -138,19 +146,28 @@ foreach ($all as $p) {
 $results['products'] = array_slice($matchedProducts, 0, 15);
 $results['total'] = count($matchedProducts);
 
-// 3. Generate predictive & trending query suggestions from real catalog
-$trendingTags = [
-    'Kanjivaram Pure Zari Saree',
-    'Banarasi Katan Silk Saree',
-    'Yeola Paithani Silk Saree',
-    'Maharani Velvet Bridal Lehenga',
-    'Organza Floral Bridal Lehenga',
-    'Floor-Length Evening Gown',
-    'Indo-Western Drape Gown',
-    'Chanderi Silk 3-Piece Kurti',
-    'Pure Muslin Kurti Set',
-    'Organza Tissue Handloom Saree'
-];
+// 3. Derive predictive & trending query suggestions truthfully from authorized catalog
+$trendingTags = [];
+foreach ($all as $p) {
+    $t = trim((string)($p['title'] ?? ($p['name'] ?? '')));
+    if ($t !== '' && !in_array($t, $trendingTags, true)) {
+        $trendingTags[] = $t;
+    }
+    if (count($trendingTags) >= 10) {
+        break;
+    }
+}
+if (empty($trendingTags)) {
+    foreach ($results['categories'] as $c) {
+        $cn = trim((string)($c['name'] ?? ''));
+        if ($cn !== '' && !in_array($cn, $trendingTags, true)) {
+            $trendingTags[] = $cn;
+        }
+        if (count($trendingTags) >= 6) {
+            break;
+        }
+    }
+}
 
 $suggestions = [];
 if (!empty($q)) {

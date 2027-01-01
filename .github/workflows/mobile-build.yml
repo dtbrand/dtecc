@@ -1,0 +1,60 @@
+name: Mobile Flutter Build & Parity Validation
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/mobile-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  android-validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: stable
+          cache: true
+      - run: flutter doctor -v
+      - run: flutter create . --platforms=android --org=in.jaihanumantex.dtbrands
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --release --dart-define=DT_ENV=staging
+      - run: flutter build appbundle --release --dart-define=DT_ENV=staging
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dt-brands-android-staging
+          path: |
+            mobile/build/app/outputs/flutter-apk/app-release.apk
+            mobile/build/app/outputs/bundle/release/app-release.aab
+
+  ios-validate:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: stable
+          cache: true
+      - run: flutter create . --platforms=ios --org=in.jaihanumantex.dtbrands
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build ios --release --no-codesign --dart-define=DT_ENV=staging

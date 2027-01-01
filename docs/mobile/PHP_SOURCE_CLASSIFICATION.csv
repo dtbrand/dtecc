@@ -1,0 +1,621 @@
+php_path,classification,app_exposure,flutter_target,php_lint_status,parity_status
+.php-cs-fixer.php,maintenance_installer,forbidden_in_app,N/A (restricted installer/tool),PASS (php scripts/lint-all.php),SERVER_ONLY
+Shared/Auth/logout.php,shared_auth_partial,shared_ui_partial,mobile/lib/features/auth/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/Auth/myaccount.php,shared_auth_partial,shared_ui_partial,mobile/lib/features/auth/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/Includes/account.php,shared_overlay_alias,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/Includes/cart.php,shared_overlay_alias,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/Includes/checkout.php,shared_overlay_alias,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/Includes/db.php,domain_service,server_only_helper,N/A (shared helper),PASS (php scripts/lint-all.php),SERVER_ONLY
+Shared/Includes/logger.php,domain_service,server_only_helper,N/A (shared helper),PASS (php scripts/lint-all.php),SERVER_ONLY
+Shared/Includes/quickview.php,shared_overlay_alias,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/Includes/reels.php,shared_overlay_alias,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/Includes/sentry.php,domain_service,server_only_helper,N/A (shared helper),PASS (php scripts/lint-all.php),SERVER_ONLY
+Shared/Includes/smartshare.php,shared_overlay_alias,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/Includes/wishlist.php,shared_overlay_alias,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/account.php,shared_overlay,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/cart.php,shared_overlay,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/checkout.php,shared_overlay,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/compare.php,shared_overlay,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/quickview.php,shared_overlay,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/reels.php,shared_overlay,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/smartshare.php,shared_overlay,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+Shared/wishlist.php,shared_overlay,shared_ui_overlay,mobile/lib/shared/overlays/,PASS (php scripts/lint-all.php),CODE_MAPPED
+about-us.php,policy_info,consumer_info_screen,mobile/lib/features/policies/,PASS (php scripts/lint-all.php),CODE_MAPPED
+account.php,storefront_page,consumer_screen,mobile/lib/features/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin.php,admin_auth_page,staff_auth_screen,mobile/lib/features/staff/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/admin.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/ai/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/audit/details.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/audit/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/audit/orders.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/audit/products.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/audit/security.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/banners/add.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/banners/edit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/banners/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/banners/reorder.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/categories/add.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/categories/bulk-actions.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/categories/edit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/categories/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/categories/reorder.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/categories/view.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/collections.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/collections/add.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/collections/edit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/collections/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/collections/view.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/components/banner-manager.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/components/bulk-actions.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/components/catalogue-stats.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/components/category-card.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/components/category-filters.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/components/category-form.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/components/category-preview.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/components/category-table.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/components/collection-form.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/components/collection-table.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/components/hierarchy-tree.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/components/merchandising-panel.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/components/navigation-builder.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/components/seo-panel.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/featured.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/hierarchy.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/merchandising.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/navigation.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/seo/category.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/seo/collections.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/seo/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/subcategories/add.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/subcategories/edit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/subcategories/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/subcategories/reorder.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/catalogue/subcategories/view.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/categories.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/cms/about.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/cms/contact.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/cms/customizer.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/cms/homepage.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/cms/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/components/index.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/_require-customer.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/active.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/activity.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/addresses.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/analytics.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/components/bulk-actions.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/components/customer-activity.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/components/customer-addresses.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/components/customer-filters.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/components/customer-notes.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/components/customer-orders.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/components/customer-profile.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/components/customer-search.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/components/customer-segments.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/components/customer-stats.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/components/customer-status.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/components/customer-summary.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/components/customer-table.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/components/customer-tags.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/edit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/export.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/inactive.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/new.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/notes.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/orders.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/pending.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/resellers.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/retailers.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/segments.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/support.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/tags.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/view.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/customers/wholesalers.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/dashboard/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/developer/api-health.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/developer/api-registry.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/developer/diagnostics.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/developer/index.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/developer/migrations.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/developer/queue.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/developer/routes.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/developer/webhooks.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/includes/adminfooter.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/includes/adminguard.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/includes/adminheader.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/includes/adminsidebar.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/includes/auth.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/includes/footer.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/includes/header.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/includes/sidebar.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/integrations/diagnostics.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/integrations/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/integrations/logs.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/integrations/messaging.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/integrations/payment.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/integrations/shipping.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/integrations/webhooks.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/inventory/adjustment.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/inventory/components/nav.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/inventory/export.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/inventory/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/inventory/ledger.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/inventory/low-stock.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/inventory/stock-in.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/inventory/stock-out.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/login.php,admin_auth_page,staff_auth_screen,mobile/lib/features/staff/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/login/index.php,admin_auth_page,staff_auth_screen,mobile/lib/features/staff/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/logout.php,admin_auth_page,staff_auth_screen,mobile/lib/features/staff/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/announcements.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/audit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/banners.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/campaigns.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/collections.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/coupons.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/curation.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/discount-rules.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/expired.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/homepage.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/seo.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/share-templates.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/sliders.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/social.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/marketing/usage.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/media/gallery.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/media/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/media/upload.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/notifications/email.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/notifications/failed.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/notifications/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/notifications/logs.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/notifications/providers.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/notifications/push.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/notifications/sms.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/notifications/templates.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/notifications/whatsapp.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/cancelled.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/customer-ledger.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/customer-summary.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/invoice-preview.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/order-actions.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/order-activity.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/order-address.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/order-drawer.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/order-filters.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/order-items.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/order-notes.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/order-search.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/order-stats.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/order-status-timeline.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/order-status.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/order-summary.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/order-table.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/packing-slip-preview.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/payment-summary.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/refund-panel.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/return-panel.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/shipping-label-preview.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/components/shipping-summary.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/confirmed.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/create.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/delivered.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/export.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/failed.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/invoice.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/ledger.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/out-for-delivery.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/packed.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/packing-slip.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/pending.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/processing.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/refunded.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/refunds.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/returned.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/returns.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/shipped.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/shipping-label.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/orders/view.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/payments/audit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/payments/failed.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/payments/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/payments/pending.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/payments/razorpay.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/payments/reconciliation.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/payments/refunds.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/payments/successful.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/payments/view.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/payments/webhooks.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/pricing/discounts.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/pricing/history.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/pricing/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/pricing/reseller.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/pricing/retail.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/pricing/wholesale.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/add.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/attributes/add.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/attributes/edit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/attributes/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/attributes/values.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/best-sellers/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/brands/add.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/brands/edit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/brands/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/categories.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/categories/add.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/categories/edit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/categories/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/categories/view.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/bulk-actions.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/inventory-section.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-activity.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-card.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-filters.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-form.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-gallery.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-inventory.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-permissions.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-pricing.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-search.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-seo.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-shipping.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-stats.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-status.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-table.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/product-variants.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/seo-section.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/shipping-section.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/components/variant-table.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/duplicate.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/edit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/exports/history.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/exports/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/featured/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/imports/errors.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/imports/history.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/imports/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/imports/preview.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/imports/upload.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/media/gallery.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/media/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/media/upload.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/new-arrivals/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/reviews/approved.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/reviews/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/reviews/pending.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/reviews/rejected.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/reviews/reported.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/subcategories/add.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/subcategories/edit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/subcategories/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/variants/add.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/variants/edit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/variants/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/variants/view.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/products/view.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/categories.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/coupons.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/customers.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/export.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/gst.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/inventory.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/orders.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/payments.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/products.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/returns.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/revenue.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/roles.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/sales.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reports/shipping.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reviews/approved.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reviews/audit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reviews/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reviews/pending.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/reviews/rejected.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/settings/_shared.php,admin_component_partial,staff_ui_partial,mobile/lib/features/admin/widgets/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/settings/company.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/settings/general.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/settings/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/settings/payment.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/settings/shipping.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/shipping/audit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/shipping/exceptions.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/shipping/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/shipping/labels.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/shipping/methods.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/shipping/rates.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/shipping/tracking.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/shipping/zones.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/system/auto-audit.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/system/backups.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/system/cache.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/system/cron.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/system/database.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/system/environment.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/system/feature-flags.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/system/health.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/system/index.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/system/logs.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/system/maintenance.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/system/migrations.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/system/settings.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/system/storage.php,admin_ops_page,staff_restricted_ops,mobile/lib/features/admin/screens/ (gated),PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/users/activity-logs.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/users/admins.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/users/index.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/users/login-audit.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/users/permissions.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/users/roles.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/users/security-events.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/users/sessions.php,admin_page,staff_admin_screen,mobile/lib/features/admin/screens/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/whatsapp/broadcast.php,crm_page,staff_crm_screen,mobile/lib/features/crm/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/whatsapp/inbox.php,crm_page,staff_crm_screen,mobile/lib/features/crm/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/whatsapp/index.php,crm_page,staff_crm_screen,mobile/lib/features/crm/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/whatsapp/leads.php,crm_page,staff_crm_screen,mobile/lib/features/crm/,PASS (php scripts/lint-all.php),CODE_MAPPED
+admin/whatsapp/templates.php,crm_page,staff_crm_screen,mobile/lib/features/crm/,PASS (php scripts/lint-all.php),CODE_MAPPED
+adminlogin.php,admin_auth_page,staff_auth_screen,mobile/lib/features/staff/,PASS (php scripts/lint-all.php),CODE_MAPPED
+api/_b2b_helpers.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/_guard.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/admin_security.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/ai.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/attributes.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/audit.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/auth.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/auth/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/auto_audit.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/brands.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/cart.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/cart/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/categories.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/categories/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/content.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/cors.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/coupons.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/customer_addresses.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/customer_notes.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/customers.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/customers/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/customizer.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/db_audit.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/db_health.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/db_optimize.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/db_sync.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/developer.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/download_product_media.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/health.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/integrations.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/inventory_ledger.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/media/delete.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/media/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/notifications.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/notifications/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/orders.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/orders/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/payment/admin_save.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/payment/config.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/payment/create_order.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/payment/test_webhook.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/payment/verify.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/payments.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/payments/cashfree_webhook.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/payments/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/payments/razorpay_webhook.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/payments/upi_status.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/payments/upi_verify.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/pricing.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/products.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/products/export.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/products/import.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/products/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/reports.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/reseller.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/reseller/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/retailer.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/retailer/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/reviews.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/search.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/seed_demo_catalog.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/settings.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/shipping.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/shipping/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/shipping/test.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/stock_alerts.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/support.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/system.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/system/backup.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/upload.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/users.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/variants.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/webhooks/bluedart.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/webhooks/cashfree.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/webhooks/delhivery.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/webhooks/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/webhooks/razorpay.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/webhooks/tci.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/webhooks/whatsapp.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/whatsapp.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/whatsapp/audience.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/whatsapp/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/wholesale.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/wholesale/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/wishlist.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+api/wishlist/index.php,api_endpoint,backend_api,mobile/lib/data/repositories/,PASS (php scripts/lint-all.php),SERVER_ONLY
+cart.php,storefront_page,consumer_screen,mobile/lib/features/,PASS (php scripts/lint-all.php),CODE_MAPPED
+checkout.php,storefront_page,consumer_screen,mobile/lib/features/,PASS (php scripts/lint-all.php),CODE_MAPPED
+cloudflare/export-admin.php,cloudflare_exporter,build_tool,N/A (edge HTML exporter),PASS (php scripts/lint-all.php),SERVER_ONLY
+cloudflare/export-pages.php,cloudflare_exporter,build_tool,N/A (edge HTML exporter),PASS (php scripts/lint-all.php),SERVER_ONLY
+config/app.php,config,server_only_config,N/A (runtime config),PASS (php scripts/lint-all.php),SERVER_ONLY
+config/auth.php,config,server_only_config,N/A (runtime config),PASS (php scripts/lint-all.php),SERVER_ONLY
+config/database.php,config,server_only_config,N/A (runtime config),PASS (php scripts/lint-all.php),SERVER_ONLY
+config/mail.php,config,server_only_config,N/A (runtime config),PASS (php scripts/lint-all.php),SERVER_ONLY
+config/payment.php,config,server_only_config,N/A (runtime config),PASS (php scripts/lint-all.php),SERVER_ONLY
+config/services.php,config,server_only_config,N/A (runtime config),PASS (php scripts/lint-all.php),SERVER_ONLY
+config/session.php,config,server_only_config,N/A (runtime config),PASS (php scripts/lint-all.php),SERVER_ONLY
+config/shipping.php,config,server_only_config,N/A (runtime config),PASS (php scripts/lint-all.php),SERVER_ONLY
+config/whatsapp.php,config,server_only_config,N/A (runtime config),PASS (php scripts/lint-all.php),SERVER_ONLY
+contact.php,policy_info,consumer_info_screen,mobile/lib/features/policies/,PASS (php scripts/lint-all.php),CODE_MAPPED
+database/migrate.php,migration_seeder,server_only_db,N/A (DB migration/seeder),PASS (php scripts/lint-all.php),SERVER_ONLY
+database/seeders/DatabaseSeeder.php,migration_seeder,server_only_db,N/A (DB migration/seeder),PASS (php scripts/lint-all.php),SERVER_ONLY
+db_reset_migrations.php,maintenance_installer,forbidden_in_app,N/A (restricted installer/tool),PASS (php scripts/lint-all.php),SERVER_ONLY
+dt_install_direct.php,maintenance_installer,forbidden_in_app,N/A (restricted installer/tool),PASS (php scripts/lint-all.php),SERVER_ONLY
+health.php,utility_route,system_endpoint,N/A (utility/logout/sitemap),PASS (php scripts/lint-all.php),SERVER_ONLY
+includes/ai_help_widget.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/bootstrap.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/footer.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/header.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/homebottomfooter.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/mobile_bottom_nav.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/product-not-found.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/seller_identity.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/shopbottomfotoer.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/shopfooter.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/shophader.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/shopheader.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/singelprodutbottomfotoer.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/singelproduthader.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/singleproductbottomfooter.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/singleproductheader.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+includes/subnav.php,header_footer_partial,shared_ui_partial,mobile/lib/shared/chrome/,PASS (php scripts/lint-all.php),CODE_MAPPED
+index.php,storefront_page,consumer_screen,mobile/lib/features/,PASS (php scripts/lint-all.php),CODE_MAPPED
+install.php,maintenance_installer,forbidden_in_app,N/A (restricted installer/tool),PASS (php scripts/lint-all.php),SERVER_ONLY
+logout.php,utility_route,system_endpoint,N/A (utility/logout/sitemap),PASS (php scripts/lint-all.php),SERVER_ONLY
+privacy.php,policy_info,consumer_info_screen,mobile/lib/features/policies/,PASS (php scripts/lint-all.php),CODE_MAPPED
+product.php,storefront_page,consumer_screen,mobile/lib/features/,PASS (php scripts/lint-all.php),CODE_MAPPED
+public/index.php,public_router,server_only_router,N/A (front controller),PASS (php scripts/lint-all.php),SERVER_ONLY
+public/product/index.php,public_router,server_only_router,N/A (front controller),PASS (php scripts/lint-all.php),SERVER_ONLY
+public/reseller/index.php,public_router,server_only_router,N/A (front controller),PASS (php scripts/lint-all.php),SERVER_ONLY
+public/retailer/index.php,public_router,server_only_router,N/A (front controller),PASS (php scripts/lint-all.php),SERVER_ONLY
+public/shop/index.php,public_router,server_only_router,N/A (front controller),PASS (php scripts/lint-all.php),SERVER_ONLY
+public/wholesale/index.php,public_router,server_only_router,N/A (front controller),PASS (php scripts/lint-all.php),SERVER_ONLY
+reseller.php,b2b_portal,b2b_role_screen,mobile/lib/features/reseller/,PASS (php scripts/lint-all.php),CODE_MAPPED
+retailer.php,b2b_portal,b2b_role_screen,mobile/lib/features/retailer/,PASS (php scripts/lint-all.php),CODE_MAPPED
+s.php,storefront_page,consumer_screen,mobile/lib/features/,PASS (php scripts/lint-all.php),CODE_MAPPED
+scripts/_page-runner.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/admin-master-audit.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/append-banner-helper.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/backup-database.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/benchmark.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/build-deploy-folder.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/build-deploy-zip.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/check-class-loads.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/check-includes.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/check-page-fatals.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/comprehensive-test.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/cron-monitor.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/dedupe-report.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/ftp-deploy.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/lint-all.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/package-artifact.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/restore-test.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/rotate-logs.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/smoke-test.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/strip-duplicate-shared-requires.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+scripts/uptime-check.php,maintenance_script,server_only_ops,N/A (CLI/ops script),PASS (php scripts/lint-all.php),SERVER_ONLY
+shipping.php,policy_info,consumer_info_screen,mobile/lib/features/policies/,PASS (php scripts/lint-all.php),CODE_MAPPED
+shop.php,storefront_page,consumer_screen,mobile/lib/features/,PASS (php scripts/lint-all.php),CODE_MAPPED
+sitemap.php,utility_route,system_endpoint,N/A (utility/logout/sitemap),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/AdminSecurityManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/AiManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/AuditManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/Auth.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/AutoAuditEngine.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/CartManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/CheckoutManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/ContentManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/CustomerManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/Database.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/DeveloperManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/DiscountEngine.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/IntegrationManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/InventoryManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/Money.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/NotificationManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/OrderManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/PaymentManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/PriceHistoryManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/PricingCalculator.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/ProductCatalog.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/RateLimiter.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/ReportManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/ReviewManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/SystemManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/ThemeCustomizer.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/UIComponent.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/WhatsAppInboxService.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+src/WishlistManager.php,domain_service,server_only_domain,N/A (PHP domain service),PASS (php scripts/lint-all.php),SERVER_ONLY
+terms.php,policy_info,consumer_info_screen,mobile/lib/features/policies/,PASS (php scripts/lint-all.php),CODE_MAPPED
+test_master_spec.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/Integration/OrderFlowTest.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/Unit/AppArchitectureTest.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/Unit/AuthTest.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/Unit/CustomerManagerTest.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/Unit/DiscountTest.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/Unit/MigrationRunnerTest.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/Unit/OrderManagerTest.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/Unit/PaymentManagerTest.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/Unit/PricingTest.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/Unit/ProductCatalogTest.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/bootstrap.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/e2e/ci-router.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/e2e/mariadb-e2e-router.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/run_api_action.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/run_product_action.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/run_wa_action.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/scratch_api_test.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_admin_buttons_wiring.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_admin_master_audit.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_admin_suite_comprehensive.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_b2b_api_security.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_guard_security.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_admin_security.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_api_security_headers_uploads.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_audit_admin.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_cart_checkout_stock_safety.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_components_library.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_content_marketing_admin.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_coupons_and_discounts.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_customer_management.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_database_money_price_history.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_developer_admin.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_integrations_admin.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_inventory_ledger.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_notifications_admin.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_p0_commerce_payment.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_p0_security.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_p0_uploads_ssrf_admin.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_p1_commerce_parity.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_p1_migrations_and_ci.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_p1_routes_and_orders.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_p1_zero_fake_admin.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_p2_enterprise.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_p3_crm_support_track.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_payment_admin.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_pricing.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_reports_admin.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_reviews_admin.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_security_auth_csrf_idor.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_unit_shipping_admin.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_v14_admin_e2e.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_v14_b2b_integrations_ai.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_v14_commerce_invariants.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_v14_storefront_e2e.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_v7_w1_security.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_v7_w2_commerce.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_v7_w3_admin.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_v7_w4_cx_support.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_v7_w5_ai_audit.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_v7_w6_gated_scope.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_whatsapp_api.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+tests/test_whatsapp_suite.php,test_script,non_ui_test,N/A (automated test),PASS (php scripts/lint-all.php),SERVER_ONLY
+track.php,storefront_page,consumer_screen,mobile/lib/features/,PASS (php scripts/lint-all.php),CODE_MAPPED
+wholesale.php,b2b_portal,b2b_role_screen,mobile/lib/features/wholesale/,PASS (php scripts/lint-all.php),CODE_MAPPED
+wishlist.php,storefront_page,consumer_screen,mobile/lib/features/,PASS (php scripts/lint-all.php),CODE_MAPPED
