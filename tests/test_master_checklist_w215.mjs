@@ -509,4 +509,72 @@ await test('whatsapp automations (W239): Hi & cat:saree reply with ai_kill_switc
     assert.ok(!paySrc.includes('handleWhatsAppWebhookEvents(env, body).catch(() => null)'), 'webhook errors must not be silently swallowed');
 });
 
+// 18. Wave 240: Eliminate Cloudflare Error 1102 (CPU/RAM limit) — single-pass template prep, slot expansion & isolate caches
+await test('perf (W240): single-pass asset pins, cached storefront prep, HMAC/secret/theme caches & 0-DB warm home/shop', async () => {
+    const wSrc = fs.readFileSync('cloudflare/worker.js', 'utf8');
+    const uSrc = fs.readFileSync('cloudflare/lib/utils.js', 'utf8');
+    const cSrc = fs.readFileSync('cloudflare/lib/routes/customizer.js', 'utf8');
+
+    assert.ok(wSrc.includes('STOREFRONT_ASSET_PIN_RE') && wSrc.includes('STOREFRONT_ASSET_PINS'), 'single-pass asset pin table present');
+    for (const pin of ['spd20', 'v4k', 'pdp31', 'upi17', 'lc41', 'crm48', 'dh3', 'hdr5', 'ex3']) {
+        assert.ok(wSrc.includes(`?v=${pin}`), `asset pin ?v=${pin} preserved`);
+    }
+    assert.ok(wSrc.includes('_sfPrepCache') && wSrc.includes('SF_SLOT_RE') && wSrc.includes('__DT_SF_HEAD_INJECT__'), 'cached template + single-pass slot expansion wired');
+    assert.ok(uSrc.includes('_signingSecretCache') && uSrc.includes('_hmacKeyCache') && uSrc.includes('BRAND_LEGACY_RE'), 'secret, HMAC key & single-pass brand regex caches wired');
+    assert.ok(cSrc.includes('_activeThemeCache') && cSrc.includes('invalidateActiveThemeCache()'), 'active theme cache + publish/rollback invalidation wired');
+
+    // End-to-end check on REAL prepared template with warm D1/KV counters
+    const { default: worker } = await import('../cloudflare/worker.js');
+    const { applyBrandHtml } = await import('../cloudflare/lib/utils.js');
+    const idxRaw = fs.readFileSync('cloudflare/public/_pages/index.html', 'utf8');
+    const branded = applyBrandHtml(idxRaw, { name: "DT Brand's" });
+    assert.ok(!/jai\s+hanuman/i.test(branded), 'applyBrandHtml removes all legacy brand strings with single-pass regex');
+
+    const pagesDir = 'cloudflare/public/_pages';
+    const sampleProducts = [{ id: 1, sku: 'DT-1', title: 'Silk Saree', slug: 'silk-1', category_name: 'Saree', status: 'in_stock', retail_price: 1999, mrp: 2999, stock_qty: 5, primary_image: '/assets/images/product1.webp', images_json: '["/assets/images/product1.webp"]', selling_type: 'single' }];
+    let dbCount = 0;
+    let kvCount = 0;
+    const env = {
+        ORIGIN_URL: 'https://dt.dt-brands.workers.dev',
+        KV: { async get() { kvCount++; return 'w240-cached-secret-key-0123456789'; }, async put() {} },
+        ASSETS: { async fetch(req) { const u = new URL(req.url); const p = `${pagesDir}/${u.pathname.slice(8)}`; return fs.existsSync(p) ? new Response(fs.readFileSync(p, 'utf8'), { status: 200 }) : new Response('nf', { status: 404 }); } },
+        DB: {
+            prepare(sql) {
+                return {
+                    bind() { return this; },
+                    async first() { dbCount++; if (sql.includes('runtime_schema_version')) return { value: '2026-12-30-v43' }; return null; },
+                    async all() {
+                        dbCount++;
+                        if (sql.includes('FROM products')) return { results: sampleProducts };
+                        if (sql.includes('FROM categories')) return { results: [{ id: 1, name: 'Saree', slug: 'saree', status: 'active' }] };
+                        if (sql.includes('FROM banners')) return { results: [{ id: 1, title: 'Hero', placement: 'hero', image_url: '/assets/images/product1.webp', status: 'active' }] };
+                        return { results: [] };
+                    },
+                    async run() { dbCount++; return { meta: { changes: 1 } }; },
+                };
+            },
+        },
+    };
+    const origLog = console.log;
+    console.log = () => {};
+    try {
+        await worker.fetch(new Request('https://dt.dt-brands.workers.dev/'), env, { waitUntil() {} });
+        await worker.fetch(new Request('https://dt.dt-brands.workers.dev/shop'), env, { waitUntil() {} });
+        dbCount = 0; kvCount = 0;
+        const rHome = await worker.fetch(new Request('https://dt.dt-brands.workers.dev/'), env, { waitUntil() {} });
+        const homeHtml = await rHome.text();
+        const rShop = await worker.fetch(new Request('https://dt.dt-brands.workers.dev/shop'), env, { waitUntil() {} });
+        const shopHtml = await rShop.text();
+        assert.equal(rHome.status, 200);
+        assert.equal(rShop.status, 200);
+        assert.equal(dbCount, 0, 'warm / and /shop execute 0 D1 queries');
+        assert.equal(kvCount, 0, 'warm / and /shop execute 0 KV reads');
+        assert.ok(!homeHtml.includes('__DT_SF_') && !shopHtml.includes('__DT_SF_'), 'no unexpanded slot tokens leak');
+        assert.ok(homeHtml.includes('dt-storefront-live.js?v=spd20') && homeHtml.includes('dt-shared-reels.js?v=v4k'), 'cache-bust pins injected');
+        assert.ok(homeHtml.includes('id="dtAntiFoucCss"') && homeHtml.includes('dt-shared-shop-header.css'), 'Wave 226/227 anti-FOUC & promoted header CSS intact');
+    } finally {
+        console.log = origLog;
+    }
+});
+
 console.log(`ALL WAVE 215 MASTER CHECKLIST TESTS PASS (${passed}/${passed})`);

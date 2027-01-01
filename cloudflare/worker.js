@@ -1115,9 +1115,258 @@ async function enrichEdgeProducts(env, products, effectiveRole, isAdminView = fa
 }
 
 const _tplCache = new Map();
+const _sfPrepCache = new Map();
 const _edgeCatalogCache = new Map();
 const _edgeBannerCache = { ts: 0, banners: null, announcements: null };
 const EDGE_PUBLIC_TTL_MS = 30000;
+const SF_PREP_CACHE_MAX = 10;
+const TPL_CACHE_MAX = 8;
+
+// Wave 240: Single-pass immutable JS/CSS cache-bust pin table (replaces 29 sequential full-HTML regex scans!)
+const STOREFRONT_ASSET_PINS = new Map([
+    ['/assets/js/dt-shared-checkout-modal.js', '/assets/js/dt-shared-checkout-modal.js?v=upi17'],
+    ['/assets/js/dt-shared-quick-view.js', '/assets/js/dt-shared-quick-view.js?v=ex7'],
+    ['/assets/css/dt-shared-quick-view.css', '/assets/css/dt-shared-quick-view.css?v=qv5'],
+    ['/assets/js/dt-shared-drawer-helpers.js', '/assets/js/dt-shared-drawer-helpers.js?v=dh3'],
+    ['/assets/js/dt-shared-hd-download.js', '/assets/js/dt-shared-hd-download.js?v=hd2'],
+    ['/assets/js/dt-shared-mobile-filter.js', '/assets/js/dt-shared-mobile-filter.js?v=mf2'],
+    ['/assets/js/modals.js', '/assets/js/modals.js?v=mod2'],
+    ['/assets/js/dt-shared-cart-drawer.js', '/assets/js/dt-shared-cart-drawer.js?v=ex8'],
+    ['/assets/js/dt-shared-wishlist-drawer.js', '/assets/js/dt-shared-wishlist-drawer.js?v=ex3'],
+    ['/assets/js/home.js', '/assets/js/home.js?v=quick35'],
+    ['/assets/js/shop.js', '/assets/js/shop.js?v=shop22'],
+    ['/assets/js/header.js', '/assets/js/header.js?v=hdr5'],
+    ['/assets/js/ai-help.js', '/assets/js/ai-help.js?v=ai4'],
+    ['/assets/js/dt-pdf-invoice.js', '/assets/js/dt-pdf-invoice.js?v=uni5'],
+    ['/assets/js/dt-personal-link.js', '/assets/js/dt-personal-link.js?v=pl2'],
+    ['/assets/js/dt-b2b-core.js', '/assets/js/dt-b2b-core.js?v=wlt28'],
+    ['/assets/js/dt-return-evidence.js', '/assets/js/dt-return-evidence.js?v=ret2'],
+    ['/assets/css/footer.css', '/assets/css/footer.css?v=crm48'],
+    ['/assets/css/reseller.css', '/assets/css/reseller.css?v=lc23'],
+    ['/assets/css/retailer.css', '/assets/css/retailer.css?v=lc11'],
+    ['/assets/css/wholesale.css', '/assets/css/wholesale.css?v=lc12'],
+    ['/assets/js/reseller.js', '/assets/js/reseller.js?v=lc41'],
+    ['/assets/js/retailer.js', '/assets/js/retailer.js?v=lc19'],
+    ['/assets/js/wholesale.js', '/assets/js/wholesale.js?v=lc17'],
+    ['/assets/js/singleproduct.js', '/assets/js/singleproduct.js?v=pdp31'],
+    ['/assets/js/dt-shared-reels.js', '/assets/js/dt-shared-reels.js?v=v4k'],
+    ['/assets/js/dt-footer-live.js', '/assets/js/dt-footer-live.js?v=fl3'],
+    ['/assets/css/dt-shared-reels.css', '/assets/css/dt-shared-reels.css?v=v4c'],
+    ['/assets/js/dt-storefront-live.js', '/assets/js/dt-storefront-live.js?v=spd20'],
+]);
+const STOREFRONT_ASSET_PIN_RE = new RegExp(
+    `(${[...STOREFRONT_ASSET_PINS.keys()].map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?:\\?[^"']*)?`,
+    'g'
+);
+const SF_SLOT_RE = /__DT_SF_(?:META_CSRF|CSRF|LOGGED_USER|CUST_PROFILE|SAVED_ADDRS|CURR_USER|ROLE|IS_WS|WS_MCQ|CATS|SUBCATS|WS_CAT_DATA|HEAD_INJECT)__/g;
+
+// Minimal V2 startup CSS + guard injected at the VERY TOP of <head> BEFORE any blocking stylesheet (hoisted constant)
+const earlyBootHead = [
+    '<style id="dtAntiFoucCss">' +
+        '.cart-drawer-backdrop:not(.active):not(.open),' +
+        '.wishlist-drawer-backdrop:not(.active):not(.open),' +
+        '#quickViewOverlay:not(.open):not(.active),' +
+        '#smartShareOverlay:not(.open):not(.active),' +
+        '#homeMenuDrawerBackdrop:not(.open):not(.active){position:fixed!important;inset:0!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}' +
+        '#productDetailsModal:not(.active),' +
+        '#reelsModalOverlay:not(.open):not(.active),' +
+        '.dt-ai-drawer:not(.is-open),' +
+        '.checkout-backdrop:not(.active),' +
+        '.co-upi-modal-overlay:not(.active),' +
+        '.co-success-overlay:not(.active),' +
+        '.ws-modal-overlay:not(.active),' +
+        '.dt-bk-overlay:not(.active),' +
+        '#dtIndiaStatePickerSheet:not(.active){display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}' +
+        '.ws-header:not(.mobile-search-active) .ws-mobile-search-overlay{display:none!important;}' +
+        '.ws-stat-box,.ws-analytics-card,.ws-tab-pane.active{opacity:1!important;transform:none!important;animation:none!important;}' +
+        '.header-account-wrap:not(:hover):not(:focus-within) .header-account-dropdown,' +
+        '.shop-header:not(.scrolled):not(.mobile-search-active) .mobile-full-search-bar,' +
+        'body:not(.mobile-search-open) .mobile-search-suggestions-dropdown{display:none!important;}' +
+        '.header-normal-view{display:flex;align-items:center;justify-content:space-between;}' +
+        '.header-actions{display:flex;align-items:center;gap:4px;}' +
+        '.header-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;}' +
+        '.header-icon-btn svg,.reel-3d-svg{width:18px;height:18px;display:block;flex-shrink:0;}' +
+        '.search-cat-arrow{width:12px;height:12px;flex-shrink:0;}' +
+        '@media(max-width:767px){.header-account-wrap,#wishlistBtn,.search-amazon-bar{display:none!important;}}' +
+        '.dt-ai-launcher{position:fixed;right:18px;bottom:24px;z-index:9980;display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #D4AF37;background:linear-gradient(135deg,#161310 0%,#2B2319 58%,#161310 100%);color:#FAF5E8;font-size:13px;font-weight:800;}' +
+        '.dt-ai-launcher svg{width:15px;height:15px;stroke:#F5D061;flex-shrink:0;}' +
+        '@media(max-width:640px){.dt-ai-launcher{bottom:calc(98px + env(safe-area-inset-bottom,0px));right:14px;height:42px;padding:0 14px;font-size:12.5px;}}' +
+        '</style>',
+    '<style id="dtInstantSplashCss">' +
+        '@keyframes dtSplArcSpinCCW{to{transform:rotate(-360deg);}}' +
+        '@keyframes dtSplTextIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}' +
+        '@keyframes dtSplSweep{0%{background-position:130% 50%;}100%{background-position:-90% 50%;}}' +
+        '@keyframes dtSplFailOpen{0%,80%{opacity:1;visibility:visible;}100%{opacity:0;visibility:hidden;pointer-events:none;}}' +
+        'html.dt-pwa-boot,html.dt-pwa-boot body{background:#14110E!important;color-scheme:dark;}' +
+        '#dtAppSplash{position:fixed;inset:0;z-index:20000000;background:radial-gradient(circle at 50% 42%,rgba(255,219,124,0.12) 0%,rgba(42,33,22,0.52) 38%,#14110E 70%);background-color:#14110E;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;opacity:1;transition:opacity .14s ease-out;animation:dtSplFailOpen 900ms ease-out forwards;will-change:opacity;}' +
+        '#dtAppSplash.is-done{opacity:0!important;pointer-events:none!important;animation:none!important;}' +
+        '.dt-spl-ring{width:90px;height:90px;flex:0 0 90px;display:block;animation:dtSplArcSpinCCW 1.25s linear infinite;will-change:transform;}' +
+        '.dt-spl-ring-track{stroke:rgba(216,230,255,0.12);stroke-width:1.2;fill:none;}' +
+        '.dt-spl-arc-gold{fill:none;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(255,219,124,0.58));}' +
+        '.dt-spl-arc-silver{fill:none;stroke-linecap:round;filter:drop-shadow(0 0 3.5px rgba(216,230,255,0.5));}' +
+        '.dt-spl-fil{fill:none;stroke-linecap:round;opacity:.7;}' +
+        '.dt-spl-welcome{margin-top:26px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:11px;font-weight:600;letter-spacing:.36em;text-transform:uppercase;color:#CFD9E8;text-indent:.36em;line-height:1.2;opacity:0;animation:dtSplTextIn .26s ease-out .05s forwards;}' +
+        '.dt-spl-brand{margin-top:6px;font-family:Georgia,"Times New Roman",Times,serif;font-size:clamp(32px,9.5vw,44px);font-weight:700;letter-spacing:.02em;line-height:1.1;color:#FFDB7C;background:linear-gradient(100deg,#FFDB7C 0%,#F8E9BE 34%,#D8E6FF 54%,#F8E9BE 72%,#FFDB7C 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;opacity:0;animation:dtSplTextIn .3s ease-out .1s forwards,dtSplSweep 1.2s ease-out .16s 1 both;}' +
+        '@media (prefers-reduced-motion:reduce){.dt-spl-ring{animation:none!important;}.dt-spl-welcome,.dt-spl-brand{opacity:1!important;transform:none!important;animation:none!important;}}' +
+        '</style>',
+    '<script>(function(){try{if(window.DT_PWA_WELCOME_ENABLED===false)return;try{if(localStorage.getItem("dt_pwa_welcome_disabled")==="1")return;}catch(_e){}var p=location.pathname||"";var isPay=/checkout|payment|callback/i.test(p);var navT="";try{var ne=performance&&performance.getEntriesByType&&performance.getEntriesByType("navigation");navT=(ne&&ne[0]&&ne[0].type)||"";}catch(_e){}var s=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;var seen=false;try{seen=sessionStorage.getItem("dt_splash_shown")==="1";}catch(_e){}var refSame=false;try{refSame=!!document.referrer&&new URL(document.referrer).origin===location.origin;}catch(_e){}if(s&&!seen&&!isPay&&!refSame&&navT!=="back_forward"&&document.readyState==="loading"){document.documentElement.classList.add("dt-pwa-boot");}}catch(_e){}})();</script>',
+].join('\n');
+
+// Single V2 owner: hollow 90px counterclockwise ring + Welcome + DT Brand (hoisted constant)
+const instantSplashBody =
+    '<script>(function(){var dismissed=false,tFail=null,tRm=null,curEl=null;function cleanup(){if(tFail){clearTimeout(tFail);tFail=null;}document.removeEventListener("DOMContentLoaded",dismiss);window.removeEventListener("load",dismiss);window.removeEventListener("pageshow",onShow);window.removeEventListener("error",dismiss);if(curEl&&curEl.removeEventListener)curEl.removeEventListener("transitionend",removeNow);}function removeNow(){if(tRm){clearTimeout(tRm);tRm=null;}try{if(curEl&&curEl.parentNode)curEl.parentNode.removeChild(curEl);}catch(_e){}curEl=null;}function dismiss(){if(dismissed)return;dismissed=true;cleanup();try{document.documentElement.classList.remove("dt-pwa-boot");}catch(_e){}var el=document.getElementById("dtAppSplash");if(!el)return;curEl=el;el.style.pointerEvents="none";if(el.addEventListener)el.addEventListener("transitionend",removeNow,{once:true});el.classList.add("is-done");tRm=setTimeout(removeNow,180);}function onShow(ev){if(ev&&ev.persisted)dismiss();}window.__dtDismissSplash=dismiss;try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;try{sessionStorage.setItem("dt_splash_shown","1");}catch(_e){}var el=document.createElement("div");el.id="dtAppSplash";el.setAttribute("role","status");el.setAttribute("aria-live","polite");el.setAttribute("aria-label","Loading DT Brand");el.innerHTML=\'<svg class="dt-spl-ring" viewBox="0 0 96 96" aria-hidden="true"><defs><linearGradient id="dtSplG" x1="100%" y1="0%" x2="0%" y2="0%"><stop offset="0%" stop-color="#FFDB7C" stop-opacity="0"/><stop offset="55%" stop-color="#FFDB7C" stop-opacity="0.72"/><stop offset="100%" stop-color="#FFDB7C" stop-opacity="1"/></linearGradient><linearGradient id="dtSplS" x1="0%" y1="100%" x2="100%" y2="100%"><stop offset="0%" stop-color="#D8E6FF" stop-opacity="0"/><stop offset="55%" stop-color="#D8E6FF" stop-opacity="0.68"/><stop offset="100%" stop-color="#D8E6FF" stop-opacity="1"/></linearGradient></defs><circle class="dt-spl-ring-track" cx="48" cy="48" r="42"/><path class="dt-spl-arc-gold" d="M 48 6 A 42 42 0 0 0 9.5 31" stroke="url(#dtSplG)" stroke-width="3.2"/><path class="dt-spl-fil" d="M 48 11 A 37 37 0 0 0 14.5 33" stroke="url(#dtSplG)" stroke-width="1"/><path class="dt-spl-arc-silver" d="M 48 90 A 42 42 0 0 0 86.5 65" stroke="url(#dtSplS)" stroke-width="3.2"/><path class="dt-spl-fil" d="M 48 85 A 37 37 0 0 0 81.5 63" stroke="url(#dtSplS)" stroke-width="1"/></svg><div class="dt-spl-welcome">Welcome</div><div class="dt-spl-brand">DT Brand</div>\';curEl=el;document.body.insertBefore(el,document.body.firstChild);if(document.readyState!=="loading"){dismiss();return;}document.addEventListener("DOMContentLoaded",dismiss,{once:true});window.addEventListener("load",dismiss,{once:true});window.addEventListener("pageshow",onShow);window.addEventListener("error",dismiss,{once:true});tFail=setTimeout(dismiss,900);}catch(_e){dismiss();}})();</script>';
+
+function getPreparedStorefrontTemplate(templateName, rawTemplate, url, storeBrand) {
+    const cacheKey = `${templateName}|${url.host}|${storeBrand?.name || "DT Brand's"}`;
+    const cached = _sfPrepCache.get(cacheKey);
+    if (cached) {
+        // Refresh LRU order
+        _sfPrepCache.delete(cacheKey);
+        _sfPrepCache.set(cacheKey, cached);
+        return cached;
+    }
+
+    let html = rewriteOriginUrls(rawTemplate, url);
+
+    if (templateName !== 'index.html') {
+        html = stripElementById(html, 'dtMasterFooter', 'footer');
+        html = stripElementById(html, 'dtAiHelpDrawer', 'div');
+        html = stripElementById(html, 'dtWaAiBackdrop', 'div');
+        html = stripElementById(html, 'dtWaAiLightbox', 'div');
+        html = html
+            .replace(/<button\b[^>]*class=["'][^"']*\bdt-ai-launcher\b[^"']*["'][^>]*>[\s\S]*?<\/button>/gi, '')
+            .replace(/<script\b[^>]*src=["']\/assets\/js\/ai-help\.js[^"']*["'][^>]*><\/script>/gi, '')
+            .replace(/<link\b[^>]*href=["']\/assets\/css\/dt-shared-ai-launcher\.css[^"']*["'][^>]*>/gi, '');
+    }
+
+    html = applyBrandHtml(html, storeBrand);
+    if (html.indexOf('dtCustomizerThemeTokens') !== -1) {
+        html = html.replace(/<style\s+id=["']dtCustomizerThemeTokens["'][^>]*>[\s\S]*?<\/style>/gi, '');
+    }
+
+    // Extract PDP template old title once (used only for PDP routes)
+    let pdpTplOldTitle = '';
+    const oldTitleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
+    if (oldTitleMatch) {
+        pdpTplOldTitle = oldTitleMatch[1].split('—')[0].trim();
+    }
+
+    // Single viewport-fit=cover pass (removed duplicate second regex!)
+    html = html.replace(
+        /<meta\s+name=["']viewport["']\s+content=["']([^"']*)["'][^>]*>/i,
+        (full, content) =>
+            /viewport-fit\s*=/i.test(content)
+                ? full
+                : `<meta name="viewport" content="${content}, viewport-fit=cover" />`
+    );
+
+    const hasMetaCsrf = /<meta\s+name=["']csrf-token["'][^>]*>/i.test(html);
+    if (hasMetaCsrf) {
+        html = html.replace(
+            /<meta\s+name=["']csrf-token["'][^>]*>/gi,
+            () => '<meta name="csrf-token" content="__DT_SF_META_CSRF__" />'
+        );
+    }
+
+    // Convert static placeholder bootstrap assignments into single-pass literal slots (zero per-request regex scans!)
+    html = html
+        .replace(/window\.DT_CSRF_TOKEN\s*=\s*['"][^'"]*['"];/g, 'window.DT_CSRF_TOKEN = __DT_SF_CSRF__;')
+        .replaceAll('window.DT_LOGGED_USER = null;', 'window.DT_LOGGED_USER = __DT_SF_LOGGED_USER__;')
+        .replaceAll('window.DT_CUSTOMER_PROFILE = null;', 'window.DT_CUSTOMER_PROFILE = __DT_SF_CUST_PROFILE__;')
+        .replaceAll('window.DT_SAVED_ADDRESSES = [];', 'window.DT_SAVED_ADDRESSES = __DT_SF_SAVED_ADDRS__;')
+        .replace(/window\.DT_CURRENT_USER\s*=\s*[^\r\n;]+;/g, 'window.DT_CURRENT_USER = __DT_SF_CURR_USER__;')
+        .replace(/window\.currentUserRole\s*=\s*[^\r\n;]+;/g, 'window.currentUserRole = __DT_SF_ROLE__;')
+        .replace(/window\.isWholesaleUser\s*=\s*[^\r\n;]+;/g, 'window.isWholesaleUser = __DT_SF_IS_WS__;')
+        .replace(/window\.wholesalerMcq\s*=\s*[^\r\n;]+;/g, 'window.wholesalerMcq = __DT_SF_WS_MCQ__;')
+        .replace(/window\.allCategories\s*=\s*\[[^\r\n]*\];/g, 'window.allCategories = __DT_SF_CATS__;')
+        .replace(/window\.allSubCategories\s*=\s*\[[^\r\n]*\];/g, 'window.allSubCategories = __DT_SF_SUBCATS__;')
+        .replace(
+            /<script\b[^>]*id=["']ws-catalog-data["'][^>]*>[\s\S]*?<\/script>/gi,
+            '<script type="application/json" id="ws-catalog-data">__DT_SF_WS_CAT_DATA__</script>'
+        )
+        .replace(
+            /<script>\s*window\.shopProductsData\s*=\s*\[[\s\S]*?<\/script>/gi,
+            '<script>window.shopProductsData = window.shopProductsData || [];</script>'
+        )
+        .replace(/window\.shopProductsData\s*=\s*\[[^\r\n]*\];/g, 'window.shopProductsData = window.shopProductsData || [];')
+        .replace(/window\.allProducts\s*=\s*\[[^\r\n]*\];/g, 'window.allProducts = window.shopProductsData || [];');
+
+    // Upgrade legacy theme-color/manifest links to obsidian #14110E + v5 manifest
+    html = html
+        .replace(/href=["']\/manifest\.json(?:\?[^"']*)?["']/gi, 'href="/manifest.json?v=5"')
+        .replace(/<meta\s+name=["']theme-color["']\s+content=["'][^"']*["']\s*\/?>/gi, '<meta name="theme-color" content="#14110E">');
+
+    // Promote dt-shared-shop-header.css from <body> up into </head> (Wave 227 anti-blink, cached once!)
+    let promotedHeaderCss = '';
+    const hdrCssRe = /<link\b[^>]*href=["']\/assets\/css\/dt-shared-shop-header\.css(?:\?[^"']*)?["'][^>]*>/i;
+    const bodySplitIdx = html.search(/<body\b/i);
+    if (bodySplitIdx > -1) {
+        const headPart = html.slice(0, bodySplitIdx);
+        const bodyPart = html.slice(bodySplitIdx);
+        const mHdrCss = bodyPart.match(hdrCssRe);
+        if (mHdrCss && !hdrCssRe.test(headPart)) {
+            promotedHeaderCss = mHdrCss[0];
+            html = headPart + bodyPart.replace(mHdrCss[0], '');
+        }
+    }
+
+    // Single-pass immutable JS/CSS cache-bust pin rewriter (replaces 29 sequential full-document regex passes!)
+    html = html.replace(STOREFRONT_ASSET_PIN_RE, (_m, assetPath) => STOREFRONT_ASSET_PINS.get(assetPath) || _m);
+
+    // Inject static earlyBootHead & instantSplashBody once per template
+    html = html.replace(/<head([^>]*)>/i, `<head$1>\n${earlyBootHead}`);
+    html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
+
+    // Static conditional script injections (computed once instead of per request!)
+    const hasReturnEvidence = html.includes('dt-return-evidence.js');
+    if (!hasReturnEvidence && (html.includes('dt-b2b-core.js') || html.includes('dashOrdersList'))) {
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-return-evidence.js?v=ret2" defer></script>');
+    }
+    if (!html.includes('dt-storefront-live.js')) {
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd20" defer></script>');
+    }
+    if ((templateName === 'account.html' || templateName === 'checkout.html') && !html.includes('dt-msg91-otp.js')) {
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-msg91-otp.js?v=m91_1" defer></script>');
+    }
+
+    // Pre-mark </head> insertion slot once per template (avoids scanning 280KB+ HTML per request!)
+    html = injectBeforeFirstTag(html, '</head>', '__DT_SF_HEAD_INJECT__');
+
+    // Pre-extract static product IDs for zero-scan stale guard
+    const staticProductIds = [];
+    const seenPid = new Set();
+    const pidRx = /data-product-id=["'](\d+)["']/gi;
+    let pm;
+    while ((pm = pidRx.exec(html)) !== null) {
+        const sid = Number(pm[1]);
+        if (sid > 0 && !seenPid.has(sid)) {
+            seenPid.add(sid);
+            staticProductIds.push(sid);
+        }
+    }
+
+    // Pre-compute PWA head flags (skips string scans per request)
+    const entry = {
+        html,
+        hasMetaCsrf,
+        promotedHeaderCss,
+        hasHeroSlider: html.includes('id="coyuHeroVideoSlider"'),
+        staticProductIds,
+        pdpTplOldTitle,
+        hasFontsPreconnect: html.includes('rel="preconnect" href="https://fonts.googleapis.com"'),
+        hasManifestLink: html.includes('rel="manifest"') || html.includes("rel='manifest'"),
+        hasThemeColor: html.includes('name="theme-color"'),
+        hasAppleTouchIcon: html.includes('apple-touch-icon'),
+        hasAppleMobileCapable: html.includes('apple-mobile-web-app-capable'),
+        hasSlots: html.indexOf('__DT_SF_') !== -1,
+    };
+    if (_sfPrepCache.size >= SF_PREP_CACHE_MAX) {
+        const oldest = _sfPrepCache.keys().next().value;
+        _sfPrepCache.delete(oldest);
+    }
+    _sfPrepCache.set(cacheKey, entry);
+    return entry;
+}
 
 async function getEdgeTemplateText(env, url, templateName) {
     if (_tplCache.has(templateName)) return _tplCache.get(templateName);
@@ -1137,7 +1386,11 @@ async function getEdgeTemplateText(env, url, templateName) {
     }
     if (!assetRes.ok) return null;
     const text = await assetRes.text();
-    if (_tplCache.size < 32) _tplCache.set(templateName, text);
+    if (_tplCache.size >= TPL_CACHE_MAX) {
+        const oldest = _tplCache.keys().next().value;
+        _tplCache.delete(oldest);
+    }
+    _tplCache.set(templateName, text);
     return text;
 }
 
@@ -1158,8 +1411,21 @@ async function getEdgePublicCatalog(env, { userRole, isAdmin, excludeFullSet, ac
         .filter((r) => !(excludeFullSet && String(r.selling_type || '').toLowerCase() === 'full_set'))
         .map((r) => normalizeProduct(r, userRole));
     await enrichEdgeProducts(env, products, userRole, isAdmin, rawByPid);
-    const data = { products, taxonomy, activeIds };
-    if (_edgeCatalogCache.size > 16) _edgeCatalogCache.clear();
+    const data = {
+        products,
+        taxonomy,
+        activeIds,
+        // Pre-serialized JSON cached once per 30s (eliminates 2× JSON.stringify per request!)
+        catalogJson: safeJsonInline(products),
+        catsJson: safeJsonInline(taxonomy.categories || []),
+        availCatsJson: safeJsonInline(taxonomy.available_categories || []),
+        subsJson: safeJsonInline(taxonomy.available_subcategories || []),
+        activeIdsJson: safeJsonInline(activeIds),
+    };
+    if (_edgeCatalogCache.size >= 6) {
+        const oldest = _edgeCatalogCache.keys().next().value;
+        _edgeCatalogCache.delete(oldest);
+    }
     _edgeCatalogCache.set(cacheKey, { ts: now, data });
     return data;
 }
@@ -1361,12 +1627,10 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
     const needsCatalog = isPortalAuthorized && !isLightInfoPage;
     const needsBanners = templateName === 'index.html';
 
-    // Single parallel batch: template + public catalog (cached 30s, or preloaded from handleProductPage) + banners + user data + brand + theme + signing secret
-    const [rawTemplate, catalogData, bannerData, addrRes, personalLink, secret, storeBrand, themeStyleTag] =
+    // Single parallel batch: brand + template (cache-checked!) + public catalog (cached 30s w/ pre-serialized JSON) + banners + user data + theme + signing secret
+    const [storeBrand, catalogData, bannerData, addrRes, personalLink, secret, themeStyleTag] =
         await Promise.all([
-            extraOptions.preloadedTemplate !== undefined
-                ? Promise.resolve(extraOptions.preloadedTemplate)
-                : getEdgeTemplateText(env, url, templateName),
+            getBrandIdentity(env),
             extraOptions.preloadedCatalog
                 ? Promise.resolve(extraOptions.preloadedCatalog)
                 : needsCatalog
@@ -1380,6 +1644,11 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
                         products: [],
                         taxonomy: { categories: [], available_categories: [], available_subcategories: [] },
                         activeIds: [],
+                        catalogJson: '[]',
+                        catsJson: '[]',
+                        availCatsJson: '[]',
+                        subsJson: '[]',
+                        activeIdsJson: '[]',
                     }),
             needsBanners && env?.DB ? getEdgeLiveBanners(env).catch(() => null) : Promise.resolve(null),
             session.user
@@ -1392,50 +1661,82 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
                 ? ensurePersonalLinkForUser(env, session.user, url.origin).catch(() => null)
                 : Promise.resolve(null),
             getSigningSecret(env),
-            getBrandIdentity(env),
             renderThemeHeadInjection(env, url, session).catch(() => ''),
         ]);
 
-    if (rawTemplate === null) {
-        return new Response('Storefront template not found.', { status: 404 });
+    // Check isolate-cached prepared template BEFORE fetching raw HTML (0.00ms warm, avoids holding duplicate 300KB strings!)
+    const prepKey = `${templateName}|${url.host}|${storeBrand?.name || "DT Brand's"}`;
+    let prep = _sfPrepCache.get(prepKey);
+    if (prep) {
+        _sfPrepCache.delete(prepKey);
+        _sfPrepCache.set(prepKey, prep);
+    } else {
+        const rawTemplate =
+            extraOptions.preloadedTemplate !== undefined
+                ? extraOptions.preloadedTemplate
+                : await getEdgeTemplateText(env, url, templateName);
+        if (rawTemplate === null) {
+            return new Response('Storefront template not found.', { status: 404 });
+        }
+        prep = getPreparedStorefrontTemplate(templateName, rawTemplate, url, storeBrand);
     }
 
-    let html = rewriteOriginUrls(rawTemplate, url);
     const isSavedView = extraOptions.isSavedView === true;
     const savedAddresses = isSavedView ? [] : (addrRes.results || []);
     const products = catalogData.products;
-    const taxonomy = catalogData.taxonomy;
     const activeProductIds = catalogData.activeIds;
-    const categories = taxonomy.categories;
-    const availableCategories = taxonomy.available_categories;
-    const availableSubCategories = taxonomy.available_subcategories;
+    const liveCatalogJson = catalogData.catalogJson || safeJsonInline(products);
+    const liveCatsJson = catalogData.catsJson || safeJsonInline(catalogData.taxonomy.categories || []);
+    const liveAvailCatsJson = catalogData.availCatsJson || safeJsonInline(catalogData.taxonomy.available_categories || []);
+    const liveSubsJson = catalogData.subsJson || safeJsonInline(catalogData.taxonomy.available_subcategories || []);
+    const activeIdsJson = catalogData.activeIdsJson || safeJsonInline(activeProductIds);
 
     const csrfToken = isSavedView ? '' : await signToken({ sid: session.sid, exp: Date.now() + 86400000 }, secret);
+    const csrfJson = safeJsonInline(csrfToken);
+    const csrfEscaped = escapeHtml(csrfToken);
     const userPayload = isSavedView ? null : (session.user ? { ...session.user, role: storefrontRole } : null);
+    const userJson = safeJsonInline(userPayload);
+    const savedAddrsJson = safeJsonInline(savedAddresses);
+    const roleJson = safeJsonInline(catalogRole);
 
+    // Single-pass literal slot expansion on cached prepared template (zero regex backtracking, zero double-scan!)
     const pdpProduct = extraOptions.pdpProduct || null;
     const pdpVideos = Array.isArray(extraOptions.pdpVideos) ? extraOptions.pdpVideos : [];
     const isWholesaleUser = catalogRole === 'wholesale';
+    const isWsStr = isWholesaleUser ? 'true' : 'false';
     const pdpMcq = pdpProduct ? Math.max(1, Number(pdpProduct.wholesaler_mcq || 1)) : 1;
+    const pdpMcqStr = String(pdpMcq);
 
-    let pdpTplOldTitle = '';
+    // Build PDP SEO + JSON-LD + gallery HTML (only when rendering a PDP route)
+    let pdpJson = '';
+    let pdpVidsJson = '';
+    let pdpName = '';
+    let pdpDesc = '';
+    let pdpCanonical = '';
+    let pdpPosterAbs = '';
+    let pdpPriceStr = '';
+    let pdpJsonLd = '';
+    let pdpImgs = [];
+    let pdpHeroSlidesHtml = '';
+    let pdpMainImg = '/assets/images/no-image.svg';
+    let relCardsHtml = '';
+    let relatedProdsLen = 0;
+
     if (pdpProduct) {
-        const oldTitleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
-        if (oldTitleMatch) {
-            pdpTplOldTitle = oldTitleMatch[1].split('—')[0].trim();
-        }
-        const pdpName = String(pdpProduct.name || pdpProduct.title || "DT Brand's Product");
+        pdpJson = safeJsonInline(pdpProduct);
+        pdpVidsJson = safeJsonInline(pdpVideos);
+        pdpName = String(pdpProduct.name || pdpProduct.title || "DT Brand's Product");
         const pdpDescRaw = String(pdpProduct.description || '').trim();
-        const pdpDesc = pdpDescRaw
+        pdpDesc = pdpDescRaw
             ? pdpDescRaw.slice(0, 160)
             : `${pdpName}${pdpProduct.category_name ? ' — ' + pdpProduct.category_name : ''} | DT Brand's Ethnic Luxury`;
-        const pdpCanonical = `${url.origin}/product/${encodeURIComponent(pdpProduct.slug || String(pdpProduct.id))}`;
+        pdpCanonical = `${url.origin}/product/${encodeURIComponent(pdpProduct.slug || String(pdpProduct.id))}`;
         const rawPoster = String(pdpProduct.primary_image || pdpProduct.image || '/assets/images/no-image.svg').trim();
-        const pdpPosterAbs = /^https?:\/\//i.test(rawPoster)
+        pdpPosterAbs = /^https?:\/\//i.test(rawPoster)
             ? rawPoster
             : `${url.origin}${rawPoster.startsWith('/') ? '' : '/'}${rawPoster}`;
-        const pdpPriceStr = Number(pdpProduct.effective_price || pdpProduct.price || 0).toFixed(2);
-        const pdpJsonLd = safeJsonInline({
+        pdpPriceStr = Number(pdpProduct.effective_price || pdpProduct.price || 0).toFixed(2);
+        pdpJsonLd = safeJsonInline({
             '@context': 'https://schema.org/',
             '@type': 'Product',
             name: pdpName,
@@ -1451,90 +1752,53 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
                 availability: pdpProduct.in_stock === false ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
             },
         });
-
-        html = html
-            .replace(
-                /<title>[\s\S]*?<\/title>/i,
-                () => `<title>${escapeHtml(pdpName)} — DT Brand's | Ethnic Luxury</title>`
+        pdpImgs =
+            Array.isArray(pdpProduct.images) && pdpProduct.images.length > 0
+                ? pdpProduct.images.map((u) => String(u || '').trim()).filter(Boolean)
+                : [String(pdpProduct.image || '/assets/images/no-image.svg')];
+        pdpMainImg = pdpImgs[0] || '/assets/images/no-image.svg';
+        pdpHeroSlidesHtml = pdpImgs
+            .map(
+                (src, idx) =>
+                    `<div class="pdp-slide" data-idx="${idx}"><img src="${escapeHtml(src)}" alt="${escapeHtml(pdpName)} - View ${idx + 1}" width="800" height="800" decoding="async"${idx === 0 ? ' fetchpriority="high"' : ' loading="lazy"'} /></div>`
             )
-            .replace(
-                /<meta\s+name=["']description["'][^>]*>/i,
-                () => `<meta name="description" content="${escapeHtml(pdpDesc)}" />`
-            )
-            .replace(
-                /<link\s+rel=["']canonical["'][^>]*>/i,
-                () => `<link rel="canonical" href="${escapeHtml(pdpCanonical)}" />`
-            )
-            .replace(
-                /<meta\s+property=["']og:title["'][^>]*>/i,
-                () => `<meta property="og:title" content="${escapeHtml(pdpName)}" />`
-            )
-            .replace(
-                /<meta\s+property=["']og:description["'][^>]*>/i,
-                () => `<meta property="og:description" content="${escapeHtml(pdpDesc)}" />`
-            )
-            .replace(
-                /<meta\s+property=["']og:image["'][^>]*>/i,
-                () => `<meta property="og:image" content="${escapeHtml(pdpPosterAbs)}" />`
-            )
-            .replace(
-                /<meta\s+property=["']og:url["'][^>]*>/i,
-                () => `<meta property="og:url" content="${escapeHtml(pdpCanonical)}" />`
-            )
-            .replace(
-                /<meta\s+property=["']product:price:amount["'][^>]*>/i,
-                () => `<meta property="product:price:amount" content="${escapeHtml(pdpPriceStr)}" />`
-            )
-            .replace(
-                /<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/i,
-                () => `<script type="application/ld+json">${pdpJsonLd}</script>`
-            );
+            .join('');
+        const relatedProds = products
+            .filter((p) => Number(p.id) !== Number(pdpProduct.id) && String(p.status || 'in_stock').toLowerCase() !== 'draft')
+            .slice(0, 8);
+        relatedProdsLen = relatedProds.length;
+        relCardsHtml = relatedProds
+            .map((rp) => {
+                const rpPrice = Number(rp.effective_price || rp.price || rp.retail_price || 0);
+                const rpMrp = Number(rp.old_price || rp.mrp || 0);
+                const rpDisc = rpMrp > rpPrice && rpPrice > 0 ? Math.round(((rpMrp - rpPrice) / rpMrp) * 100) : 0;
+                const rpImg = String(rp.image || rp.primary_image || '/assets/images/no-image.svg');
+                const rpTitle = String(rp.title || rp.name || 'Saree');
+                return `<a href="/product.php?id=${Number(rp.id)}" class="pdp-rel-card" data-product-id="${Number(rp.id)}"><div class="pdp-rel-img-wrap"><div class="pdp-rel-avail-tag"><span class="pdp-rel-avail-dot"></span><span>Available</span></div><img src="${escapeHtml(rpImg)}" alt="${escapeHtml(rpTitle)}" width="800" height="800" loading="lazy" decoding="async" /></div><div class="pdp-rel-body">${rpDisc > 0 ? `<div class="pdp-rel-cat-row"><span class="pdp-rel-disc-pill">${rpDisc}% OFF</span></div>` : ''}<h3 class="pdp-rel-title">${escapeHtml(rpTitle)}</h3><div class="pdp-rel-price-row"><span class="pdp-rel-price">₹${rpPrice.toLocaleString('en-IN')}</span>${rpMrp > rpPrice ? `<span class="pdp-rel-mrp">₹${rpMrp.toLocaleString('en-IN')}</span>` : ''}</div></div></a>`;
+            })
+            .join('');
     }
 
-    html = html.replace(
-        /<meta\s+name=["']viewport["']\s+content=["']([^"']*)["'][^>]*>/i,
-        (full, content) =>
-            /viewport-fit\s*=/i.test(content)
-                ? full
-                : `<meta name="viewport" content="${content}, viewport-fit=cover" />`
-    );
-    html = html.replace(
-        /<meta\s+name=["']viewport["']\s+content=["']([^"']*)["'][^>]*>/i,
-        (full, content) =>
-            /viewport-fit\s*=/i.test(content)
-                ? full
-                : `<meta name="viewport" content="${content}, viewport-fit=cover" />`
-    );
-    const hasMetaCsrf = /<meta\s+name=["']csrf-token["'][^>]*>/i.test(html);
-    if (hasMetaCsrf) {
-        html = html.replace(
-            /<meta\s+name=["']csrf-token["'][^>]*>/gi,
-            () => `<meta name="csrf-token" content="${escapeHtml(csrfToken)}" />`
-        );
-    }
-    html = html.replace(
-        /window\.DT_CSRF_TOKEN\s*=\s*['"][^'"]*['"];/g,
-        () => `window.DT_CSRF_TOKEN = ${safeJsonInline(csrfToken)};`
-    );
-
+    // Build head injection payload BEFORE the single-pass expansion (zero extra </head> scan!)
+    const hasMetaCsrf = prep.hasMetaCsrf;
     const pdpBootstrapLines = pdpProduct
-        ? `window.currentProductData = ${safeJsonInline(pdpProduct)};
+        ? `window.currentProductData = ${pdpJson};
 window.currentPdpProduct = window.currentProductData;
-window.pdpVideosData = ${safeJsonInline(pdpVideos)};
-window.totalSlidesCount = ${Math.max(1, (pdpProduct.images || []).length)};`
+window.pdpVideosData = ${pdpVidsJson};
+window.totalSlidesCount = ${Math.max(1, pdpImgs.length)};`
         : '';
 
-    const hydrationScript = `${hasMetaCsrf ? '' : `<meta name="csrf-token" content="${escapeHtml(csrfToken)}" />\n`}<script>
-window.DT_CSRF_TOKEN = ${safeJsonInline(csrfToken)};
-window.DT_CURRENT_USER = ${safeJsonInline(userPayload)};
-window.DT_LOGGED_USER = ${safeJsonInline(userPayload)};
-window.DT_CUSTOMER_PROFILE = ${safeJsonInline(userPayload)};
-window.DT_SAVED_ADDRESSES = ${safeJsonInline(savedAddresses)};
+    const hydrationScript = `${hasMetaCsrf ? '' : `<meta name="csrf-token" content="${csrfEscaped}" />\n`}<script>
+window.DT_CSRF_TOKEN = ${csrfJson};
+window.DT_CURRENT_USER = ${userJson};
+window.DT_LOGGED_USER = ${userJson};
+window.DT_CUSTOMER_PROFILE = ${userJson};
+window.DT_SAVED_ADDRESSES = ${savedAddrsJson};
 window.DT_PERSONAL_LINK = ${safeJsonInline(personalLink)};
 window.b2bAccessRequired = ${!isPortalAuthorized ? 'true' : 'false'};
-window.currentUserRole = ${safeJsonInline(catalogRole)};
-window.isWholesaleUser = ${isWholesaleUser ? 'true' : 'false'};
-window.wholesalerMcq = ${pdpMcq};
+window.currentUserRole = ${roleJson};
+window.isWholesaleUser = ${isWsStr};
+window.wholesalerMcq = ${pdpMcqStr};
 (function(){var f=window.fetch;if(!f||f.__dtStoreCsrfPatched)return;var w=function(u,o){var isReq=typeof Request!=="undefined"&&u instanceof Request;var s=typeof u==="string"?u:(u&&u.url)||"";var m=String((o&&o.method)||(isReq&&u.method)||"GET").toUpperCase();if(s.indexOf("/api/")!==-1&&m!=="GET"&&m!=="HEAD"){o=Object.assign({},o||{});var h=new Headers(o.headers||(isReq?u.headers:{}));var tk=window.DT_CSRF_TOKEN||(document.querySelector('meta[name="csrf-token"]')||{}).content||window.DT_ADMIN_CSRF_TOKEN||"";if(!h.has("X-CSRF-Token")&&tk)h.set("X-CSRF-Token",tk);o.headers=h;if(!o.credentials)o.credentials="same-origin";}return f.call(this,u,o);};w.__dtStoreCsrfPatched=true;window.fetch=w;})();
 try {
     if (window.DT_CURRENT_USER) {
@@ -1543,166 +1807,23 @@ try {
         localStorage.removeItem('dtbrands_user');
     }
 } catch (e) {}
-window.shopProductsData = ${safeJsonInline(products)};
+window.shopProductsData = ${liveCatalogJson};
 window.allProducts = window.shopProductsData;
 window.products = window.allProducts;
 window.catalogProducts = window.allProducts;
-window.allCategories = ${safeJsonInline(categories)};
-window.allAvailableCategories = ${safeJsonInline(availableCategories)};
-window.allSubCategories = ${safeJsonInline(availableSubCategories)};
+window.allCategories = ${liveCatsJson};
+window.allAvailableCategories = ${liveAvailCatsJson};
+window.allSubCategories = ${liveSubsJson};
 ${pdpBootstrapLines}
 </script>`;
-
-    // Replace static exported Shared/checkout.php nulls & build-time catalogs with live D1 data
-    const liveCatalogJson = safeJsonInline(products);
-    const liveCatsJson = safeJsonInline(categories);
-    const liveSubsJson = safeJsonInline(availableSubCategories);
-    html = html
-        .replaceAll('window.DT_LOGGED_USER = null;', () => `window.DT_LOGGED_USER = ${safeJsonInline(userPayload)};`)
-        .replaceAll(
-            'window.DT_CUSTOMER_PROFILE = null;',
-            () => `window.DT_CUSTOMER_PROFILE = ${safeJsonInline(userPayload)};`
-        )
-        .replaceAll(
-            'window.DT_SAVED_ADDRESSES = [];',
-            () => `window.DT_SAVED_ADDRESSES = ${safeJsonInline(savedAddresses)};`
-        )
-        .replace(
-            /window\.DT_CURRENT_USER\s*=\s*[^\r\n;]+;/g,
-            () => `window.DT_CURRENT_USER = ${safeJsonInline(userPayload)};`
-        )
-        .replace(
-            /window\.currentUserRole\s*=\s*[^\r\n;]+;/g,
-            () => `window.currentUserRole = ${safeJsonInline(catalogRole)};`
-        )
-        .replace(
-            /window\.isWholesaleUser\s*=\s*[^\r\n;]+;/g,
-            () => `window.isWholesaleUser = ${isWholesaleUser ? 'true' : 'false'};`
-        )
-        .replace(/window\.wholesalerMcq\s*=\s*[^\r\n;]+;/g, () => `window.wholesalerMcq = ${pdpMcq};`)
-        .replace(/window\.allCategories\s*=\s*\[[^\r\n]*\];/g, () => `window.allCategories = ${liveCatsJson};`)
-        .replace(/window\.allSubCategories\s*=\s*\[[^\r\n]*\];/g, () => `window.allSubCategories = ${liveSubsJson};`)
-        .replace(
-            /<script\b[^>]*id=["']ws-catalog-data["'][^>]*>[\s\S]*?<\/script>/gi,
-            () => `<script type="application/json" id="ws-catalog-data">${liveCatalogJson}</script>`
-        )
-        .replace(
-            /<script>\s*window\.shopProductsData\s*=\s*\[[\s\S]*?<\/script>/gi,
-            () => '<script>window.shopProductsData = window.shopProductsData || [];</script>'
-        )
-        .replace(
-            /window\.shopProductsData\s*=\s*\[[^\r\n]*\];/g,
-            () => 'window.shopProductsData = window.shopProductsData || [];'
-        )
-        .replace(
-            /window\.allProducts\s*=\s*\[[^\r\n]*\];/g,
-            () => 'window.allProducts = window.shopProductsData || [];'
-        );
-
-    if (pdpProduct) {
-        const pdpJson = safeJsonInline(pdpProduct);
-        const pdpVidsJson = safeJsonInline(pdpVideos);
-        const pdpImgs =
-            Array.isArray(pdpProduct.images) && pdpProduct.images.length > 0
-                ? pdpProduct.images.map((u) => String(u || '').trim()).filter(Boolean)
-                : [String(pdpProduct.image || '/assets/images/no-image.svg')];
-        const pdpHeroSlidesHtml = pdpImgs
-            .map(
-                (src, idx) =>
-                    `<div class="pdp-slide" data-idx="${idx}"><img src="${escapeHtml(src)}" alt="${escapeHtml(String(pdpProduct.title || pdpProduct.name || "DT Brand's Product"))} - View ${idx + 1}" width="800" height="800" decoding="async"${idx === 0 ? ' fetchpriority="high"' : ' loading="lazy"'} /></div>`
-            )
-            .join('');
-        const pdpMainImg = pdpImgs[0] || '/assets/images/no-image.svg';
-
-        // Build LIVE "You May Also Admire" cards strictly from active D1 products (zero deleted products!)
-        const relatedProds = products
-            .filter((p) => Number(p.id) !== Number(pdpProduct.id) && String(p.status || 'in_stock').toLowerCase() !== 'draft')
-            .slice(0, 8);
-        const relCardsHtml = relatedProds
-            .map((rp) => {
-                const rpPrice = Number(rp.effective_price || rp.price || rp.retail_price || 0);
-                const rpMrp = Number(rp.old_price || rp.mrp || 0);
-                const rpDisc = rpMrp > rpPrice && rpPrice > 0 ? Math.round(((rpMrp - rpPrice) / rpMrp) * 100) : 0;
-                const rpImg = String(rp.image || rp.primary_image || '/assets/images/no-image.svg');
-                const rpTitle = String(rp.title || rp.name || 'Saree');
-                const rpCat = String(rp.category || rp.category_name || '');
-                return `<a href="/product.php?id=${Number(rp.id)}" class="pdp-rel-card" data-product-id="${Number(rp.id)}"><div class="pdp-rel-img-wrap"><div class="pdp-rel-avail-tag"><span class="pdp-rel-avail-dot"></span><span>Available</span></div><img src="${escapeHtml(rpImg)}" alt="${escapeHtml(rpTitle)}" width="800" height="800" loading="lazy" decoding="async" /></div><div class="pdp-rel-body">${rpDisc > 0 ? `<div class="pdp-rel-cat-row"><span class="pdp-rel-disc-pill">${rpDisc}% OFF</span></div>` : ''}<h3 class="pdp-rel-title">${escapeHtml(rpTitle)}</h3><div class="pdp-rel-price-row"><span class="pdp-rel-price">₹${rpPrice.toLocaleString('en-IN')}</span>${rpMrp > rpPrice ? `<span class="pdp-rel-mrp">₹${rpMrp.toLocaleString('en-IN')}</span>` : ''}</div></div></a>`;
-            })
-            .join('');
-
-        const pdpName = String(pdpProduct.name || pdpProduct.title || "DT Brand's Product");
-        html = html
-            .replace(
-                /window\.currentProductData\s*=\s*[\s\S]*?window\.currentPdpProduct\s*=\s*window\.currentProductData\s*;/,
-                () => `window.currentProductData = ${pdpJson};\nwindow.currentPdpProduct = window.currentProductData;`
-            )
-            .replace(
-                /window\.allProducts\s*=\s*\[[^\r\n]*\];/,
-                () => 'window.allProducts = window.shopProductsData || [];'
-            )
-            .replace(/window\.pdpVideosData\s*=\s*\[[^\r\n]*\];/, () => `window.pdpVideosData = ${pdpVidsJson};`)
-            .replace(
-                /window\.totalSlidesCount\s*=\s*\d+\s*;/,
-                () => `window.totalSlidesCount = ${Math.max(1, pdpImgs.length)};`
-            )
-            .replace(
-                /<div class="pdp-slider-track" id="pdpSliderTrack">[\s\S]*?<\/div>\s*(?=<div class="pdp-slide-counter")/i,
-                () => `<div class="pdp-slider-track" id="pdpSliderTrack">${pdpHeroSlidesHtml}</div>\n`
-            )
-            .replace(
-                /<div class="pdp-slide-counter" id="pdpSlideCounter">[\s\S]*?<\/div>/i,
-                () => `<div class="pdp-slide-counter" id="pdpSlideCounter">1 / ${pdpImgs.length}</div>`
-            )
-            .replace(
-                /(<img\b[^>]*id="pdpWaModalImg"[^>]*src=")[^"]*(")/i,
-                (_m, a, b) => `${a}${escapeHtml(pdpMainImg)}${b}`
-            )
-            .replace(
-                /(<img\b[^>]*src=")[^"]*("[^>]*id="pdpWaModalImg")/i,
-                (_m, a, b) => `${a}${escapeHtml(pdpMainImg)}${b}`
-            )
-            .replace(
-                /<h1\s+class="pdp-title">[\s\S]*?<\/h1>/i,
-                () => `<h1 class="pdp-title">${escapeHtml(pdpName)}</h1>`
-            )
-            .replace(
-                /<span\s+class="current">[\s\S]*?<\/span>/i,
-                () => `<span class="current">${escapeHtml(pdpName)}</span>`
-            )
-            .replace(
-                /<div\s+class="pdp-wa-modal-name">[\s\S]*?<\/div>/i,
-                () => `<div class="pdp-wa-modal-name">${escapeHtml(pdpName)}</div>`
-            )
-            .replace(
-                /<span\s+class="pdp-lightbox-title">[\s\S]*?<\/span>/i,
-                () => `<span class="pdp-lightbox-title">${escapeHtml(pdpName)}</span>`
-            );
-        if (pdpTplOldTitle && pdpTplOldTitle.length >= 6 && pdpTplOldTitle !== pdpName) {
-            html = html.replaceAll(`name: "${pdpTplOldTitle}"`, () => `name: ${safeJsonInline(pdpName)}`);
-            html = html.replaceAll(pdpTplOldTitle, () => escapeHtml(pdpName));
-        }
-
-        if (relatedProds.length === 0) {
-            html = html.replace(
-                /<section\s+class="pdp-bottom-section"\s+id="pdpRelatedSection">/i,
-                '<section class="pdp-bottom-section" id="pdpRelatedSection" style="display:none;">'
-            );
-            html = html.replace(
-                /<div class="pdp-rel-track" id="pdpRelTrack">[\s\S]*?<\/div>(?=\s*<\/div>\s*<div class="pdp-rel-dots")/i,
-                () => '<div class="pdp-rel-track" id="pdpRelTrack"></div>'
-            );
-        } else {
-            html = html.replace(
-                /<div class="pdp-rel-track" id="pdpRelTrack">[\s\S]*?<\/div>(?=\s*<\/div>\s*(?:<div class="pdp-rel-dots"|<\/section>))/i,
-                () => `<div class="pdp-rel-track" id="pdpRelTrack">${relCardsHtml}</div>`
-            );
-        }
-    }
 
     // Edge SSR live D1 banners & announcements (already fetched in parallel above!)
     let ssrLiveScript = '';
     let ssrHeroPreloadUrl = '';
-    if (templateName === 'index.html' && bannerData && html.includes('id="coyuHeroVideoSlider"')) {
+    let heroTrackHtml = '';
+    let heroIndHtml = '';
+    let heroEmpty = false;
+    if (templateName === 'index.html' && bannerData && prep.hasHeroSlider) {
         try {
             const liveBanners = bannerData.banners || [];
             const liveAnnouncements = bannerData.announcements || [];
@@ -1717,12 +1838,9 @@ ${pdpBootstrapLines}
                 return p === 'hero' || p === 'slider' || p === '';
             });
             if (heroSlides.length === 0) {
-                html = html.replace(
-                    /<section\s+class="coyu-hero-video-section"/i,
-                    '<section class="coyu-hero-video-section" style="display:none;"'
-                );
+                heroEmpty = true;
             } else {
-                const trackHtml = heroSlides
+                heroTrackHtml = heroSlides
                     .map((b, idx) => {
                         const deskImg = b.image_url || b.image || '/assets/images/product1.webp';
                         const expVid = b.video_url || '';
@@ -1753,28 +1871,12 @@ ${pdpBootstrapLines}
                         return `<div class="coyu-video-slide${idx === 0 ? ' active' : ''}" data-slide-index="${idx}"><div class="coyu-video-slide-media">${mediaHtml}</div><div class="coyu-video-overlay"></div><div class="coyu-slide-content">${badge ? `<span class="coyu-slide-badge">${escapeHtml(badge)}</span>` : ''}<${tag} class="coyu-slide-slogan">${escapeHtml(title)}</${tag}>${sub ? `<p class="coyu-slide-sub">${escapeHtml(sub)}</p>` : ''}<div class="coyu-slide-cta-row"><a href="${escapeHtml(effectiveCtaLink)}" class="coyu-slide-cta-primary"${partnerAttrs}><span>${escapeHtml(ctaText)}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></a></div></div></div>`;
                     })
                     .join('');
-                const indHtml = heroSlides
+                heroIndHtml = heroSlides
                     .map(
                         (_b, idx) =>
                             `<div class="coyu-indicator-bar${idx === 0 ? ' active' : ''}" data-index="${idx}"><div class="coyu-indicator-fill"></div></div>`
                     )
                     .join('');
-                const prevHtml = html;
-                html = html.replace(
-                    /<div class="coyu-video-track">[\s\S]*?(?=<button\b[^>]*class=["'][^"']*coyu-slider-arrow\b)/i,
-                    () => `<div class="coyu-video-track">${trackHtml}</div>`
-                );
-                const heroSsrReplaced = html !== prevHtml;
-                if (heroSsrReplaced) {
-                    html = html.replace(
-                        /(<div\b[^>]*id="coyuHeroVideoSlider"[^>]*)(>)/i,
-                        '$1 data-dt-ssr-hero="1"$2'
-                    );
-                }
-                html = html.replace(
-                    /<div class="coyu-slider-indicators">[\s\S]*?<\/div>(?=\s*<\/div>\s*<\/div>\s*<\/section>)/i,
-                    () => `<div class="coyu-slider-indicators">${indHtml}</div>`
-                );
             }
             ssrLiveScript = `<script>window.DT_SSR_LIVE_CONTENT=${safeJsonInline({ banners: liveBanners, announcements: liveAnnouncements })};</script>`;
         } catch {
@@ -1782,18 +1884,14 @@ ${pdpBootstrapLines}
         }
     }
 
-    // Reuse already-fetched activeProductIds (zero duplicate D1 query!) — also hide stale demo cards when catalog is empty!
+    // Reuse pre-extracted prep.staticProductIds + already-fetched activeProductIds (0 full-HTML scan & 0 duplicate D1 query!)
     let ssrProdGuard = '';
     {
         const activeSet = new Set(activeProductIds);
-        const staleIds = new Set();
-        const pidRx = /data-product-id=["'](\d+)["']/gi;
-        let pm;
-        while ((pm = pidRx.exec(html)) !== null) {
-            const sid = Number(pm[1]);
-            if (sid > 0 && !activeSet.has(sid)) staleIds.add(sid);
+        const staleSelectors = [];
+        for (const sid of prep.staticProductIds) {
+            if (!activeSet.has(sid)) staleSelectors.push(`[data-product-id="${sid}"]`);
         }
-        const staleSelectors = [...staleIds].map((id) => `[data-product-id="${id}"]`);
         if (activeProductIds.length === 0) {
             staleSelectors.push('#productsGrid .product-card', '#homeDealsGrid .home-deal-card');
         }
@@ -1801,13 +1899,8 @@ ${pdpBootstrapLines}
             staleSelectors.length > 0
                 ? `<style id="dtStaleProdGuard">${staleSelectors.join(',')}{display:none!important;}</style>`
                 : '';
-        ssrProdGuard = `<script>window.DT_LIVE_ACTIVE_PRODUCT_IDS=${safeJsonInline(activeProductIds)};window.DT_LIVE_CATALOG_META={complete:true,scope:"public_catalog",count:${activeProductIds.length}};window.DT_WISHLIST_SCOPE="product";</script>${staleCss}`;
+        ssrProdGuard = `<script>window.DT_LIVE_ACTIVE_PRODUCT_IDS=${activeIdsJson};window.DT_LIVE_CATALOG_META={complete:true,scope:"public_catalog",count:${activeProductIds.length}};window.DT_WISHLIST_SCOPE="product";</script>${staleCss}`;
     }
-
-    // Upgrade any legacy theme-color/manifest links to obsidian #14110E + v5 manifest (icons + shortcuts)
-    html = html
-        .replace(/href=["']\/manifest\.json(?:\?[^"']*)?["']/gi, 'href="/manifest.json?v=5"')
-        .replace(/<meta\s+name=["']theme-color["']\s+content=["'][^"']*["']\s*\/?>/gi, '<meta name="theme-color" content="#14110E">');
 
     const lcpPreloadUrl =
         (pdpProduct && (pdpProduct.primary_image || (Array.isArray(pdpProduct.images) && pdpProduct.images[0]))) ||
@@ -1818,73 +1911,15 @@ ${pdpBootstrapLines}
             ? `<link rel="preload" as="image" href="${escapeHtml(String(lcpPreloadUrl))}" fetchpriority="high">`
             : '<link rel="preload" as="image" href="/assets/images/logo.webp">';
 
-    // Minimal V2 startup CSS + guard injected at the VERY TOP of <head> BEFORE any blocking stylesheet
-    const earlyBootHead = [
-        '<style id="dtAntiFoucCss">' +
-            '.cart-drawer-backdrop:not(.active):not(.open),' +
-            '.wishlist-drawer-backdrop:not(.active):not(.open),' +
-            '#quickViewOverlay:not(.open):not(.active),' +
-            '#smartShareOverlay:not(.open):not(.active),' +
-            '#homeMenuDrawerBackdrop:not(.open):not(.active){position:fixed!important;inset:0!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}' +
-            '#productDetailsModal:not(.active),' +
-            '#reelsModalOverlay:not(.open):not(.active),' +
-            '.dt-ai-drawer:not(.is-open),' +
-            '.checkout-backdrop:not(.active),' +
-            '.co-upi-modal-overlay:not(.active),' +
-            '.co-success-overlay:not(.active),' +
-            '.ws-modal-overlay:not(.active),' +
-            '.dt-bk-overlay:not(.active),' +
-            '#dtIndiaStatePickerSheet:not(.active){display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}' +
-            '.ws-header:not(.mobile-search-active) .ws-mobile-search-overlay{display:none!important;}' +
-            '.ws-stat-box,.ws-analytics-card,.ws-tab-pane.active{opacity:1!important;transform:none!important;animation:none!important;}' +
-            '.header-account-wrap:not(:hover):not(:focus-within) .header-account-dropdown,' +
-            '.shop-header:not(.scrolled):not(.mobile-search-active) .mobile-full-search-bar,' +
-            'body:not(.mobile-search-open) .mobile-search-suggestions-dropdown{display:none!important;}' +
-            '.header-normal-view{display:flex;align-items:center;justify-content:space-between;}' +
-            '.header-actions{display:flex;align-items:center;gap:4px;}' +
-            '.header-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;}' +
-            '.header-icon-btn svg,.reel-3d-svg{width:18px;height:18px;display:block;flex-shrink:0;}' +
-            '.search-cat-arrow{width:12px;height:12px;flex-shrink:0;}' +
-            '@media(max-width:767px){.header-account-wrap,#wishlistBtn,.search-amazon-bar{display:none!important;}}' +
-            '.dt-ai-launcher{position:fixed;right:18px;bottom:24px;z-index:9980;display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #D4AF37;background:linear-gradient(135deg,#161310 0%,#2B2319 58%,#161310 100%);color:#FAF5E8;font-size:13px;font-weight:800;}' +
-            '.dt-ai-launcher svg{width:15px;height:15px;stroke:#F5D061;flex-shrink:0;}' +
-            '@media(max-width:640px){.dt-ai-launcher{bottom:calc(98px + env(safe-area-inset-bottom,0px));right:14px;height:42px;padding:0 14px;font-size:12.5px;}}' +
-            '</style>',
-        '<style id="dtInstantSplashCss">' +
-            '@keyframes dtSplArcSpinCCW{to{transform:rotate(-360deg);}}' +
-            '@keyframes dtSplTextIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}' +
-            '@keyframes dtSplSweep{0%{background-position:130% 50%;}100%{background-position:-90% 50%;}}' +
-            '@keyframes dtSplFailOpen{0%,80%{opacity:1;visibility:visible;}100%{opacity:0;visibility:hidden;pointer-events:none;}}' +
-            'html.dt-pwa-boot,html.dt-pwa-boot body{background:#14110E!important;color-scheme:dark;}' +
-            '#dtAppSplash{position:fixed;inset:0;z-index:20000000;background:radial-gradient(circle at 50% 42%,rgba(255,219,124,0.12) 0%,rgba(42,33,22,0.52) 38%,#14110E 70%);background-color:#14110E;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;opacity:1;transition:opacity .14s ease-out;animation:dtSplFailOpen 900ms ease-out forwards;will-change:opacity;}' +
-            '#dtAppSplash.is-done{opacity:0!important;pointer-events:none!important;animation:none!important;}' +
-            '.dt-spl-ring{width:90px;height:90px;flex:0 0 90px;display:block;animation:dtSplArcSpinCCW 1.25s linear infinite;will-change:transform;}' +
-            '.dt-spl-ring-track{stroke:rgba(216,230,255,0.12);stroke-width:1.2;fill:none;}' +
-            '.dt-spl-arc-gold{fill:none;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(255,219,124,0.58));}' +
-            '.dt-spl-arc-silver{fill:none;stroke-linecap:round;filter:drop-shadow(0 0 3.5px rgba(216,230,255,0.5));}' +
-            '.dt-spl-fil{fill:none;stroke-linecap:round;opacity:.7;}' +
-            '.dt-spl-welcome{margin-top:26px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:11px;font-weight:600;letter-spacing:.36em;text-transform:uppercase;color:#CFD9E8;text-indent:.36em;line-height:1.2;opacity:0;animation:dtSplTextIn .26s ease-out .05s forwards;}' +
-            '.dt-spl-brand{margin-top:6px;font-family:Georgia,"Times New Roman",Times,serif;font-size:clamp(32px,9.5vw,44px);font-weight:700;letter-spacing:.02em;line-height:1.1;color:#FFDB7C;background:linear-gradient(100deg,#FFDB7C 0%,#F8E9BE 34%,#D8E6FF 54%,#F8E9BE 72%,#FFDB7C 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;opacity:0;animation:dtSplTextIn .3s ease-out .1s forwards,dtSplSweep 1.2s ease-out .16s 1 both;}' +
-            '@media (prefers-reduced-motion:reduce){.dt-spl-ring{animation:none!important;}.dt-spl-welcome,.dt-spl-brand{opacity:1!important;transform:none!important;animation:none!important;}}' +
-            '</style>',
-        '<script>(function(){try{if(window.DT_PWA_WELCOME_ENABLED===false)return;try{if(localStorage.getItem("dt_pwa_welcome_disabled")==="1")return;}catch(_e){}var p=location.pathname||"";var isPay=/checkout|payment|callback/i.test(p);var navT="";try{var ne=performance&&performance.getEntriesByType&&performance.getEntriesByType("navigation");navT=(ne&&ne[0]&&ne[0].type)||"";}catch(_e){}var s=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;var seen=false;try{seen=sessionStorage.getItem("dt_splash_shown")==="1";}catch(_e){}var refSame=false;try{refSame=!!document.referrer&&new URL(document.referrer).origin===location.origin;}catch(_e){}if(s&&!seen&&!isPay&&!refSame&&navT!=="back_forward"&&document.readyState==="loading"){document.documentElement.classList.add("dt-pwa-boot");}}catch(_e){}})();</script>',
-    ].join('\n');
-
     const pwaHeadTags = [
-        !html.includes('rel="preconnect" href="https://fonts.googleapis.com"')
+        !prep.hasFontsPreconnect
             ? '<link rel="dns-prefetch" href="https://fonts.googleapis.com"><link rel="dns-prefetch" href="https://fonts.gstatic.com"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
             : '<link rel="dns-prefetch" href="https://fonts.googleapis.com"><link rel="dns-prefetch" href="https://fonts.gstatic.com">',
         lcpPreloadTag,
-        !html.includes('rel="manifest"') && !html.includes("rel='manifest'")
-            ? '<link rel="manifest" href="/manifest.json?v=5">'
-            : '',
-        !html.includes('name="theme-color"')
-            ? '<meta name="theme-color" content="#14110E">'
-            : '',
-        !html.includes('apple-touch-icon')
-            ? '<link rel="apple-touch-icon" href="/assets/images/icon-192.png?v=3">'
-            : '',
-        !html.includes('apple-mobile-web-app-capable')
+        !prep.hasManifestLink ? '<link rel="manifest" href="/manifest.json?v=5">' : '',
+        !prep.hasThemeColor ? '<meta name="theme-color" content="#14110E">' : '',
+        !prep.hasAppleTouchIcon ? '<link rel="apple-touch-icon" href="/assets/images/icon-192.png?v=3">' : '',
+        !prep.hasAppleMobileCapable
             ? '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
             : '',
     ]
@@ -1892,114 +1927,119 @@ ${pdpBootstrapLines}
         .join('\n');
 
     const storeBrandJson = JSON.stringify(storeBrand).replace(/</g, '\\u003c');
-    // Single V2 owner: hollow 90px counterclockwise ring (gold #FFDB7C + silver #D8E6FF tapered arcs & filaments) + Welcome + DT Brand (serif)
-    const instantSplashBody =
-        '<script>(function(){var dismissed=false,tFail=null,tRm=null,curEl=null;function cleanup(){if(tFail){clearTimeout(tFail);tFail=null;}document.removeEventListener("DOMContentLoaded",dismiss);window.removeEventListener("load",dismiss);window.removeEventListener("pageshow",onShow);window.removeEventListener("error",dismiss);if(curEl&&curEl.removeEventListener)curEl.removeEventListener("transitionend",removeNow);}function removeNow(){if(tRm){clearTimeout(tRm);tRm=null;}try{if(curEl&&curEl.parentNode)curEl.parentNode.removeChild(curEl);}catch(_e){}curEl=null;}function dismiss(){if(dismissed)return;dismissed=true;cleanup();try{document.documentElement.classList.remove("dt-pwa-boot");}catch(_e){}var el=document.getElementById("dtAppSplash");if(!el)return;curEl=el;el.style.pointerEvents="none";if(el.addEventListener)el.addEventListener("transitionend",removeNow,{once:true});el.classList.add("is-done");tRm=setTimeout(removeNow,180);}function onShow(ev){if(ev&&ev.persisted)dismiss();}window.__dtDismissSplash=dismiss;try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;try{sessionStorage.setItem("dt_splash_shown","1");}catch(_e){}var el=document.createElement("div");el.id="dtAppSplash";el.setAttribute("role","status");el.setAttribute("aria-live","polite");el.setAttribute("aria-label","Loading DT Brand");el.innerHTML=\'<svg class="dt-spl-ring" viewBox="0 0 96 96" aria-hidden="true"><defs><linearGradient id="dtSplG" x1="100%" y1="0%" x2="0%" y2="0%"><stop offset="0%" stop-color="#FFDB7C" stop-opacity="0"/><stop offset="55%" stop-color="#FFDB7C" stop-opacity="0.72"/><stop offset="100%" stop-color="#FFDB7C" stop-opacity="1"/></linearGradient><linearGradient id="dtSplS" x1="0%" y1="100%" x2="100%" y2="100%"><stop offset="0%" stop-color="#D8E6FF" stop-opacity="0"/><stop offset="55%" stop-color="#D8E6FF" stop-opacity="0.68"/><stop offset="100%" stop-color="#D8E6FF" stop-opacity="1"/></linearGradient></defs><circle class="dt-spl-ring-track" cx="48" cy="48" r="42"/><path class="dt-spl-arc-gold" d="M 48 6 A 42 42 0 0 0 9.5 31" stroke="url(#dtSplG)" stroke-width="3.2"/><path class="dt-spl-fil" d="M 48 11 A 37 37 0 0 0 14.5 33" stroke="url(#dtSplG)" stroke-width="1"/><path class="dt-spl-arc-silver" d="M 48 90 A 42 42 0 0 0 86.5 65" stroke="url(#dtSplS)" stroke-width="3.2"/><path class="dt-spl-fil" d="M 48 85 A 37 37 0 0 0 81.5 63" stroke="url(#dtSplS)" stroke-width="1"/></svg><div class="dt-spl-welcome">Welcome</div><div class="dt-spl-brand">DT Brand</div>\';curEl=el;document.body.insertBefore(el,document.body.firstChild);if(document.readyState!=="loading"){dismiss();return;}document.addEventListener("DOMContentLoaded",dismiss,{once:true});window.addEventListener("load",dismiss,{once:true});window.addEventListener("pageshow",onShow);window.addEventListener("error",dismiss,{once:true});tFail=setTimeout(dismiss,900);}catch(_e){dismiss();}})();</script>';
+    const headInjectPayload = `<script>window.DT_BRAND=${storeBrandJson};</script>\n${pwaHeadTags}\n${prep.promotedHeaderCss}\n${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}\n${ssrProdGuard}`;
 
-    if (templateName !== 'index.html') {
-        html = stripElementById(html, 'dtMasterFooter', 'footer');
-        html = stripElementById(html, 'dtAiHelpDrawer', 'div');
-        html = stripElementById(html, 'dtWaAiBackdrop', 'div');
-        html = stripElementById(html, 'dtWaAiLightbox', 'div');
+    // Single-pass expansion for ALL template slots + </head> injection!
+    let html = prep.html.replace(SF_SLOT_RE, (tok) => {
+        switch (tok) {
+            case '__DT_SF_HEAD_INJECT__':
+                return headInjectPayload;
+            case '__DT_SF_META_CSRF__':
+                return csrfEscaped;
+            case '__DT_SF_CSRF__':
+                return csrfJson;
+            case '__DT_SF_LOGGED_USER__':
+            case '__DT_SF_CUST_PROFILE__':
+            case '__DT_SF_CURR_USER__':
+                return userJson;
+            case '__DT_SF_SAVED_ADDRS__':
+                return savedAddrsJson;
+            case '__DT_SF_ROLE__':
+                return roleJson;
+            case '__DT_SF_IS_WS__':
+                return isWsStr;
+            case '__DT_SF_WS_MCQ__':
+                return pdpMcqStr;
+            case '__DT_SF_CATS__':
+                return liveCatsJson;
+            case '__DT_SF_SUBCATS__':
+                return liveSubsJson;
+            case '__DT_SF_WS_CAT_DATA__':
+                return liveCatalogJson;
+            default:
+                return tok;
+        }
+    });
+
+    if (pdpProduct) {
+        const pdpTplOldTitle = prep.pdpTplOldTitle;
+        const pdpNameEsc = escapeHtml(pdpName);
+        const pdpDescEsc = escapeHtml(pdpDesc);
+        const pdpCanEsc = escapeHtml(pdpCanonical);
+        const pdpImgEsc = escapeHtml(pdpPosterAbs);
+        const pdpMainImgEsc = escapeHtml(pdpMainImg);
         html = html
-            .replace(/<button\b[^>]*class=["'][^"']*\bdt-ai-launcher\b[^"']*["'][^>]*>[\s\S]*?<\/button>/gi, '')
-            .replace(/<script\b[^>]*src=["']\/assets\/js\/ai-help\.js[^"']*["'][^>]*><\/script>/gi, '')
-            .replace(/<link\b[^>]*href=["']\/assets\/css\/dt-shared-ai-launcher\.css[^"']*["'][^>]*>/gi, '');
-    }
-
-    html = applyBrandHtml(html, storeBrand);
-    if (html.indexOf('dtCustomizerThemeTokens') !== -1) {
-        html = html.replace(/<style\s+id=["']dtCustomizerThemeTokens["'][^>]*>[\s\S]*?<\/style>/gi, '');
-    }
-    // Promote dt-shared-shop-header.css from <body> up into </head> (single load, identical cascade order)
-    // so the right-side header & subnav never paint unstyled/blink for ~1s on refresh.
-    let promotedHeaderCss = '';
-    const hdrCssRe = /<link\b[^>]*href=["']\/assets\/css\/dt-shared-shop-header\.css(?:\?[^"']*)?["'][^>]*>/i;
-    const bodySplitIdx = html.search(/<body\b/i);
-    if (bodySplitIdx > -1) {
-        const headPart = html.slice(0, bodySplitIdx);
-        const bodyPart = html.slice(bodySplitIdx);
-        const mHdrCss = bodyPart.match(hdrCssRe);
-        if (mHdrCss && !hdrCssRe.test(headPart)) {
-            promotedHeaderCss = mHdrCss[0];
-            html = headPart + bodyPart.replace(mHdrCss[0], '');
+            .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${pdpNameEsc} — DT Brand's | Ethnic Luxury</title>`)
+            .replace(/<meta\s+name=["']description["'][^>]*>/i, () => `<meta name="description" content="${pdpDescEsc}" />`)
+            .replace(/<link\s+rel=["']canonical["'][^>]*>/i, () => `<link rel="canonical" href="${pdpCanEsc}" />`)
+            .replace(/<meta\s+property=["']og:title["'][^>]*>/i, () => `<meta property="og:title" content="${pdpNameEsc}" />`)
+            .replace(/<meta\s+property=["']og:description["'][^>]*>/i, () => `<meta property="og:description" content="${pdpDescEsc}" />`)
+            .replace(/<meta\s+property=["']og:image["'][^>]*>/i, () => `<meta property="og:image" content="${pdpImgEsc}" />`)
+            .replace(/<meta\s+property=["']og:url["'][^>]*>/i, () => `<meta property="og:url" content="${pdpCanEsc}" />`)
+            .replace(/<meta\s+property=["']product:price:amount["'][^>]*>/i, () => `<meta property="product:price:amount" content="${escapeHtml(pdpPriceStr)}" />`)
+            .replace(/<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/i, () => `<script type="application/ld+json">${pdpJsonLd}</script>`)
+            .replace(
+                /window\.currentProductData\s*=\s*[\s\S]*?window\.currentPdpProduct\s*=\s*window\.currentProductData\s*;/,
+                () => `window.currentProductData = ${pdpJson};\nwindow.currentPdpProduct = window.currentProductData;`
+            )
+            .replace(/window\.pdpVideosData\s*=\s*\[[^\r\n]*\];/, () => `window.pdpVideosData = ${pdpVidsJson};`)
+            .replace(/window\.totalSlidesCount\s*=\s*\d+\s*;/, () => `window.totalSlidesCount = ${Math.max(1, pdpImgs.length)};`)
+            .replace(
+                /<div class="pdp-slider-track" id="pdpSliderTrack">[\s\S]*?<\/div>\s*(?=<div class="pdp-slide-counter")/i,
+                () => `<div class="pdp-slider-track" id="pdpSliderTrack">${pdpHeroSlidesHtml}</div>\n`
+            )
+            .replace(
+                /<div class="pdp-slide-counter" id="pdpSlideCounter">[\s\S]*?<\/div>/i,
+                () => `<div class="pdp-slide-counter" id="pdpSlideCounter">1 / ${pdpImgs.length}</div>`
+            )
+            .replace(/(<img\b[^>]*id="pdpWaModalImg"[^>]*src=")[^"]*(")/i, (_m, a, b) => `${a}${pdpMainImgEsc}${b}`)
+            .replace(/(<img\b[^>]*src=")[^"]*("[^>]*id="pdpWaModalImg")/i, (_m, a, b) => `${a}${pdpMainImgEsc}${b}`)
+            .replace(/<h1\s+class="pdp-title">[\s\S]*?<\/h1>/i, () => `<h1 class="pdp-title">${pdpNameEsc}</h1>`)
+            .replace(/<span\s+class="current">[\s\S]*?<\/span>/i, () => `<span class="current">${pdpNameEsc}</span>`)
+            .replace(/<div\s+class="pdp-wa-modal-name">[\s\S]*?<\/div>/i, () => `<div class="pdp-wa-modal-name">${pdpNameEsc}</div>`)
+            .replace(/<span\s+class="pdp-lightbox-title">[\s\S]*?<\/span>/i, () => `<span class="pdp-lightbox-title">${pdpNameEsc}</span>`);
+        if (pdpTplOldTitle && pdpTplOldTitle.length >= 6 && pdpTplOldTitle !== pdpName) {
+            html = html.replaceAll(`name: "${pdpTplOldTitle}"`, () => `name: ${safeJsonInline(pdpName)}`);
+            html = html.replaceAll(pdpTplOldTitle, () => pdpNameEsc);
+        }
+        if (relatedProdsLen === 0) {
+            html = html
+                .replace(
+                    /<section\s+class="pdp-bottom-section"\s+id="pdpRelatedSection">/i,
+                    '<section class="pdp-bottom-section" id="pdpRelatedSection" style="display:none;">'
+                )
+                .replace(
+                    /<div class="pdp-rel-track" id="pdpRelTrack">[\s\S]*?<\/div>(?=\s*<\/div>\s*<div class="pdp-rel-dots")/i,
+                    () => '<div class="pdp-rel-track" id="pdpRelTrack"></div>'
+                );
+        } else {
+            html = html.replace(
+                /<div class="pdp-rel-track" id="pdpRelTrack">[\s\S]*?<\/div>(?=\s*<\/div>\s*(?:<div class="pdp-rel-dots"|<\/section>))/i,
+                () => `<div class="pdp-rel-track" id="pdpRelTrack">${relCardsHtml}</div>`
+            );
         }
     }
-    html = html.replace(/<head([^>]*)>/i, `<head$1>\n${earlyBootHead}`);
-    html = injectBeforeFirstTag(
-        html,
-        '</head>',
-        `<script>window.DT_BRAND=${storeBrandJson};</script>\n${pwaHeadTags}\n${promotedHeaderCss}\n${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}\n${ssrProdGuard}`
-    );
-    html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
-    // Immutable JS assets need a new URL on every exported storefront surface.
-    html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-checkout-modal.js?v=upi17');
-    html = html.replace(/\/assets\/js\/dt-shared-quick-view\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-quick-view.js?v=ex7');
-    html = html.replace(/\/assets\/css\/dt-shared-quick-view\.css(?:\?[^"']*)?/g,
-        '/assets/css/dt-shared-quick-view.css?v=qv5');
-    html = html.replace(/\/assets\/js\/dt-shared-drawer-helpers\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-drawer-helpers.js?v=dh3');
-    html = html.replace(/\/assets\/js\/dt-shared-hd-download\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-hd-download.js?v=hd2');
-    html = html.replace(/\/assets\/js\/dt-shared-mobile-filter\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-mobile-filter.js?v=mf2');
-    html = html.replace(/\/assets\/js\/modals\.js(?:\?[^"']*)?/g,
-        '/assets/js/modals.js?v=mod2');
-    html = html.replace(/\/assets\/js\/dt-shared-cart-drawer\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-cart-drawer.js?v=ex8');
-    html = html.replace(/\/assets\/js\/dt-shared-wishlist-drawer\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-wishlist-drawer.js?v=ex3');
-    html = html.replace(/\/assets\/js\/home\.js(?:\?[^"']*)?/g,
-        '/assets/js/home.js?v=quick35');
-    html = html.replace(/\/assets\/js\/shop\.js(?:\?[^"']*)?/g,
-        '/assets/js/shop.js?v=shop22');
-    html = html.replace(/\/assets\/js\/header\.js(?:\?[^"']*)?/g,
-        '/assets/js/header.js?v=hdr5');
-    html = html.replace(/\/assets\/js\/ai-help\.js(?:\?[^"']*)?/g,
-        '/assets/js/ai-help.js?v=ai4');
-    html = html.replace(/\/assets\/js\/dt-pdf-invoice\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-pdf-invoice.js?v=uni5');
-    html = html.replace(/\/assets\/js\/dt-personal-link\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-personal-link.js?v=pl2');
-    html = html.replace(/\/assets\/js\/dt-b2b-core\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-b2b-core.js?v=wlt28');
-    if (html.includes('dt-return-evidence.js')) {
-        html = html.replace(/\/assets\/js\/dt-return-evidence\.js(?:\?[^"']*)?/g,
-            '/assets/js/dt-return-evidence.js?v=ret2');
-    } else if (html.includes('dt-b2b-core.js') || html.includes('dashOrdersList')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-return-evidence.js?v=ret2" defer></script>');
-    }
-    html = html.replace(/\/assets\/css\/footer\.css(?:\?[^"']*)?/g,
-        '/assets/css/footer.css?v=crm48');
-    html = html.replace(/\/assets\/css\/reseller\.css(?:\?[^"']*)?/g,
-        '/assets/css/reseller.css?v=lc23');
-    html = html.replace(/\/assets\/css\/retailer\.css(?:\?[^"']*)?/g,
-        '/assets/css/retailer.css?v=lc11');
-    html = html.replace(/\/assets\/css\/wholesale\.css(?:\?[^"']*)?/g,
-        '/assets/css/wholesale.css?v=lc12');
-    html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
-        '/assets/js/reseller.js?v=lc41');
-    html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
-        '/assets/js/retailer.js?v=lc19');
-    html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,
-        '/assets/js/wholesale.js?v=lc17');
-    html = html.replace(/\/assets\/js\/singleproduct\.js(?:\?[^"']*)?/g,
-        '/assets/js/singleproduct.js?v=pdp31');
-    html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-reels.js?v=v4k');
-    html = html.replace(/\/assets\/js\/dt-footer-live\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-footer-live.js?v=fl3');
-    html = html.replace(/\/assets\/css\/dt-shared-reels\.css(?:\?[^"']*)?/g,
-        '/assets/css/dt-shared-reels.css?v=v4c');
-    if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd20" defer></script>');
-    } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd20');
-    }
-    if ((templateName === 'account.html' || templateName === 'checkout.html') && !html.includes('dt-msg91-otp.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-msg91-otp.js?v=m91_1" defer></script>');
+
+    if (templateName === 'index.html' && bannerData && prep.hasHeroSlider) {
+        if (heroEmpty) {
+            html = html.replace(
+                /<section\s+class="coyu-hero-video-section"/i,
+                '<section class="coyu-hero-video-section" style="display:none;"'
+            );
+        } else if (heroTrackHtml) {
+            const prevHtml = html;
+            html = html.replace(
+                /<div class="coyu-video-track">[\s\S]*?(?=<button\b[^>]*class=["'][^"']*coyu-slider-arrow\b)/i,
+                () => `<div class="coyu-video-track">${heroTrackHtml}</div>`
+            );
+            if (html !== prevHtml) {
+                html = html.replace(/(<div\b[^>]*id="coyuHeroVideoSlider"[^>]*)(>)/i, '$1 data-dt-ssr-hero="1"$2');
+            }
+            html = html.replace(
+                /<div class="coyu-slider-indicators">[\s\S]*?<\/div>(?=\s*<\/div>\s*<\/div>\s*<\/section>)/i,
+                () => `<div class="coyu-slider-indicators">${heroIndHtml}</div>`
+            );
+        }
     }
     if (isSavedView) {
         html = injectBeforeFirstTag(

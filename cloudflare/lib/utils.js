@@ -57,18 +57,49 @@ export function fromBase64Url(str) {
     return out;
 }
 
+const _utf8Enc = new TextEncoder();
+const _utf8Dec = new TextDecoder();
+let _signingSecretCache = '';
+let _signingSecretCacheTs = 0;
+const SIGNING_SECRET_CACHE_TTL_MS = 60000;
+const _hmacKeyCache = new Map();
+
+async function getHmacKey(secret, usage) {
+    const k = `${usage}|${secret}`;
+    let p = _hmacKeyCache.get(k);
+    if (!p) {
+        if (_hmacKeyCache.size >= 8) {
+            const oldest = _hmacKeyCache.keys().next().value;
+            _hmacKeyCache.delete(oldest);
+        }
+        p = crypto.subtle.importKey('raw', _utf8Enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [usage]);
+        _hmacKeyCache.set(k, p);
+    }
+    return p;
+}
+
 export async function getSigningSecret(env) {
     if (env.SESSION_SECRET && String(env.SESSION_SECRET).length >= 16) {
         return String(env.SESSION_SECRET);
     }
+    const now = Date.now();
+    if (_signingSecretCache && now - _signingSecretCacheTs < SIGNING_SECRET_CACHE_TTL_MS) {
+        return _signingSecretCache;
+    }
     if (env.KV) {
         const kvVal = await env.KV.get('cfg:session_secret');
-        if (kvVal) return kvVal;
+        if (kvVal) {
+            _signingSecretCache = kvVal;
+            _signingSecretCacheTs = now;
+            return kvVal;
+        }
     }
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)').run();
     const row = await env.DB.prepare('SELECT value FROM app_config WHERE key = ?').bind('session_secret').first();
     if (row && row.value) {
         if (env.KV) await env.KV.put('cfg:session_secret', row.value);
+        _signingSecretCache = row.value;
+        _signingSecretCacheTs = now;
         return row.value;
     }
     const rand = new Uint8Array(32);
@@ -80,20 +111,16 @@ export async function getSigningSecret(env) {
     const stored = await env.DB.prepare('SELECT value FROM app_config WHERE key = ?').bind('session_secret').first();
     const finalSecret = stored ? stored.value : generated;
     if (env.KV) await env.KV.put('cfg:session_secret', finalSecret);
+    _signingSecretCache = finalSecret;
+    _signingSecretCacheTs = now;
     return finalSecret;
 }
 
 export async function signToken(payloadObj, secret) {
-    const payloadBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
+    const payloadBytes = _utf8Enc.encode(JSON.stringify(payloadObj));
     const payloadB64 = toBase64Url(payloadBytes);
-    const key = await crypto.subtle.importKey(
-        'raw',
-        new TextEncoder().encode(secret),
-        { name: 'HMAC', hash: 'SHA-256' },
-        false,
-        ['sign']
-    );
-    const sigBuf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadB64));
+    const key = await getHmacKey(secret, 'sign');
+    const sigBuf = await crypto.subtle.sign('HMAC', key, _utf8Enc.encode(payloadB64));
     return `${payloadB64}.${toBase64Url(new Uint8Array(sigBuf))}`;
 }
 
@@ -102,16 +129,10 @@ export async function verifyToken(token, secret) {
     const [payloadB64, sigB64] = token.split('.', 2);
     if (!payloadB64 || !sigB64) return null;
     try {
-        const key = await crypto.subtle.importKey(
-            'raw',
-            new TextEncoder().encode(secret),
-            { name: 'HMAC', hash: 'SHA-256' },
-            false,
-            ['verify']
-        );
-        const ok = await crypto.subtle.verify('HMAC', key, fromBase64Url(sigB64), new TextEncoder().encode(payloadB64));
+        const key = await getHmacKey(secret, 'verify');
+        const ok = await crypto.subtle.verify('HMAC', key, fromBase64Url(sigB64), _utf8Enc.encode(payloadB64));
         if (!ok) return null;
-        const parsed = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64)));
+        const parsed = JSON.parse(_utf8Dec.decode(fromBase64Url(payloadB64)));
         if (parsed.exp && Date.now() > parsed.exp) return null;
         return parsed;
     } catch {
@@ -3584,6 +3605,17 @@ export function applyBrandText(input, brandName) {
         .replace(/Jai\s+Hanuman\s+Tex/gi, cleanBrand);
 }
 
+const BRAND_LEGACY_RE =
+    /DT\s+Brand(?:\\?'s|&#0*39;s)\s+and\s+Jai\s+Hanuman\s+Tex|DT\s+Brand(?:\\?'s|&#0*39;s)\s*(?:&amp;|&|•|&bull;|\/|\(|—|-)\s*Jai\s+Hanuman\s+Tex\)?|DT\s+Brands\s+Jai\s+Hanuman\s+Tex|(AI\s+Concierge\s*(?:•|&bull;)\s*)Jai\s+Hanuman\s+Tex|Jai\s+Hanuman\s+Tex(\s*(?:•|&bull;)\s*Surat)?/gi;
+
+function replaceBrandLegacyInText(text, rep) {
+    return text.replace(BRAND_LEGACY_RE, (_m, aiPrefix, suratSuffix) => {
+        if (aiPrefix) return `${aiPrefix}${rep}`;
+        if (suratSuffix) return `${rep}${suratSuffix}`;
+        return rep;
+    });
+}
+
 /**
  * Rewrite legacy hardcoded brand text inside full HTML responses while properly escaping HTML entities.
  */
@@ -3614,38 +3646,23 @@ export function applyBrandHtml(html, brand) {
         .replace(/>/g, '\\u003e')
         .replace(/\r?\n/g, ' ');
 
-    const replaceInText = (text, rep) =>
-        text
-            .replace(/DT\s+Brand\\?'s\s+and\s+Jai\s+Hanuman\s+Tex/gi, rep)
-            .replace(/DT\s+Brand&#0*39;s\s+and\s+Jai\s+Hanuman\s+Tex/gi, rep)
-            .replace(/DT\s+Brand\\?'s\s*(?:&amp;|&|•|&bull;|\/|\(|—|-)\s*Jai\s+Hanuman\s+Tex\)?/gi, rep)
-            .replace(/DT\s+Brand&#0*39;s\s*(?:&amp;|&|•|&bull;|\/|\(|—|-)\s*Jai\s+Hanuman\s+Tex\)?/gi, rep)
-            .replace(/DT\s+Brands\s+Jai\s+Hanuman\s+Tex/gi, rep)
-            .replace(/Jai\s+Hanuman\s+Tex\s*(?:•|&bull;)\s*Surat/gi, `${rep} • Surat`)
-            .replace(/AI\s+Concierge\s*(?:•|&bull;)\s*Jai\s+Hanuman\s+Tex/gi, `AI Concierge • ${rep}`)
-            .replace(/Jai\s+Hanuman\s+Tex/gi, rep);
-
     const replaceInsideJsStrings = (code) => {
         if (code.indexOf('Hanuman') === -1 && code.indexOf('hanuman') === -1 && !/jai\s+hanuman/i.test(code)) {
             return code;
         }
-        return code
-            .split('\n')
-            .map((line) => {
-                if (line.indexOf('Hanuman') === -1 && line.indexOf('hanuman') === -1 && !/jai\s+hanuman/i.test(line)) {
-                    return line;
-                }
-                return line.replace(/"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'/g, (full, dInner, sInner) => {
-                    if (dInner !== undefined) {
-                        return /jai\s+hanuman/i.test(dInner) ? '"' + replaceInText(dInner, jsDoubleSafe) + '"' : full;
-                    }
-                    return /jai\s+hanuman/i.test(sInner) ? "'" + replaceInText(sInner, jsSingleSafe) + "'" : full;
-                });
-            })
-            .join('\n');
+        return code.replace(/"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'/g, (full, dInner, sInner) => {
+            if (dInner !== undefined) {
+                return dInner.indexOf('Hanuman') !== -1 || dInner.indexOf('hanuman') !== -1 || /jai\s+hanuman/i.test(dInner)
+                    ? '"' + replaceBrandLegacyInText(dInner, jsDoubleSafe) + '"'
+                    : full;
+            }
+            return sInner.indexOf('Hanuman') !== -1 || sInner.indexOf('hanuman') !== -1 || /jai\s+hanuman/i.test(sInner)
+                ? "'" + replaceBrandLegacyInText(sInner, jsSingleSafe) + "'"
+                : full;
+        });
     };
 
-    // O(n) indexOf scanner avoids backtracking lookahead regexes across 400 KB HTML pages.
+    // O(n) indexOf scanner with single-pass compiled regex avoids backtracking & multi-pass churn on 280KB+ HTML.
     let out = '';
     let pos = 0;
     const len = src.length;
@@ -3653,11 +3670,11 @@ export function applyBrandHtml(html, brand) {
         const sStart = src.indexOf('<script', pos);
         if (sStart === -1) {
             const tail = src.slice(pos);
-            out += tail.indexOf('Hanuman') !== -1 || tail.indexOf('hanuman') !== -1 ? replaceInText(tail, htmlSafe) : tail;
+            out += tail.indexOf('Hanuman') !== -1 || tail.indexOf('hanuman') !== -1 ? replaceBrandLegacyInText(tail, htmlSafe) : tail;
             break;
         }
         const chunk = src.slice(pos, sStart);
-        out += chunk.indexOf('Hanuman') !== -1 || chunk.indexOf('hanuman') !== -1 ? replaceInText(chunk, htmlSafe) : chunk;
+        out += chunk.indexOf('Hanuman') !== -1 || chunk.indexOf('hanuman') !== -1 ? replaceBrandLegacyInText(chunk, htmlSafe) : chunk;
         const openEnd = src.indexOf('>', sStart + 7);
         if (openEnd === -1) {
             out += src.slice(sStart);
@@ -3673,7 +3690,7 @@ export function applyBrandHtml(html, brand) {
         if (body.indexOf('Hanuman') === -1 && body.indexOf('hanuman') === -1) {
             out += openTag + body + '</script>';
         } else if (openTag.indexOf('ld+json') !== -1) {
-            out += openTag + replaceInText(body, jsDoubleSafe) + '</script>';
+            out += openTag + replaceBrandLegacyInText(body, jsDoubleSafe) + '</script>';
         } else {
             out += openTag + replaceInsideJsStrings(body) + '</script>';
         }

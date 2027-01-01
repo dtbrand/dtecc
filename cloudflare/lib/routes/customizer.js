@@ -58,6 +58,17 @@ export const ALLOWED_WIDGETS = [
     'system_health',
 ];
 
+let _activeThemeCache = null;
+let _activeThemeCacheTs = 0;
+let _activeThemeHeadCache = '';
+const ACTIVE_THEME_CACHE_TTL_MS = 30000;
+
+export function invalidateActiveThemeCache() {
+    _activeThemeCache = null;
+    _activeThemeCacheTs = 0;
+    _activeThemeHeadCache = '';
+}
+
 export async function getActiveThemeFromD1(env, previewToken = null, isAdminCaller = false) {
     const fallback = {
         id: 0,
@@ -75,8 +86,15 @@ export async function getActiveThemeFromD1(env, previewToken = null, isAdminCall
     if (!env?.DB) {
         return { ...fallback, source_state: 'UNAVAILABLE' };
     }
+    const wantsPreview = Boolean(isAdminCaller && previewToken && String(previewToken).trim());
+    if (!wantsPreview) {
+        const now = Date.now();
+        if (_activeThemeCache && now - _activeThemeCacheTs < ACTIVE_THEME_CACHE_TTL_MS) {
+            return _activeThemeCache;
+        }
+    }
     try {
-        if (isAdminCaller && previewToken && String(previewToken).trim()) {
+        if (wantsPreview) {
             const hash = await sha256Hex(String(previewToken).trim());
             const prow = await env.DB.prepare(
                 "SELECT * FROM theme_versions WHERE preview_token_hash = ? AND status = 'draft' LIMIT 1"
@@ -95,8 +113,15 @@ export async function getActiveThemeFromD1(env, previewToken = null, isAdminCall
         const row = await env.DB.prepare(
             "SELECT * FROM theme_versions WHERE status = 'published' ORDER BY id DESC LIMIT 1"
         ).first();
-        if (!row) return fallback;
-        return { ...hydrateThemeVersion(row), is_preview: false, source_state: 'REAL_DATA', is_persisted: true };
+        const resolved = row
+            ? { ...hydrateThemeVersion(row), is_preview: false, source_state: 'REAL_DATA', is_persisted: true }
+            : fallback;
+        if (!wantsPreview) {
+            _activeThemeCache = resolved;
+            _activeThemeCacheTs = Date.now();
+            _activeThemeHeadCache = '';
+        }
+        return resolved;
     } catch {
         return { ...fallback, source_state: 'UNAVAILABLE' };
     }
@@ -104,6 +129,10 @@ export async function getActiveThemeFromD1(env, previewToken = null, isAdminCall
 
 export async function renderThemeHeadInjection(env, url, session) {
     const previewTok = url.searchParams.get('theme_preview') || null;
+    const wantsPreview = Boolean(session?.isAdmin && previewTok && String(previewTok).trim());
+    if (!wantsPreview && _activeThemeHeadCache && Date.now() - _activeThemeCacheTs < ACTIVE_THEME_CACHE_TTL_MS) {
+        return _activeThemeHeadCache;
+    }
     const theme = await getActiveThemeFromD1(env, previewTok, Boolean(session?.isAdmin));
     const t = theme.tokens || DEFAULT_THEME_TOKENS;
     const showAiHelp = !theme.shell_config || theme.shell_config.show_ai_help !== false;
@@ -114,7 +143,11 @@ export async function renderThemeHeadInjection(env, url, session) {
     if (!showAiHelp) {
         cssParts.push('.dt-ai-launcher, #dtAiHelpDrawer { display: none !important; }');
     }
-    return `<style id="dtCustomizerThemeTokens">${cssParts.join('\n')}</style>`;
+    const tag = `<style id="dtCustomizerThemeTokens">${cssParts.join('\n')}</style>`;
+    if (!wantsPreview) {
+        _activeThemeHeadCache = tag;
+    }
+    return tag;
 }
 
 // ============================================================================
@@ -325,6 +358,7 @@ export async function handleCustomizerApi(request, url, env, session) {
         )
             .bind(adminId, now, now, versionId)
             .run();
+        invalidateActiveThemeCache();
         await logAudit(
             env,
             session.admin?.email || 'admin',
