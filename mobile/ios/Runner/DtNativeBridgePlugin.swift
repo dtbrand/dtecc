@@ -7,7 +7,7 @@ import UIKit
 final class DtNativeBridgePlugin: NSObject, FlutterPlugin {
     static func register(with registrar: FlutterPluginRegistrar) {
         let channel = FlutterMethodChannel(
-            name: "in.jaihanumantex.dtbrands/native",
+            name: "com.jaihanumantex.dtbrands/native",
             binaryMessenger: registrar.messenger()
         )
         registrar.addMethodCallDelegate(DtNativeBridgePlugin(), channel: channel)

@@ -7,7 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 class DtNativeBridge {
   DtNativeBridge._();
 
-  static const MethodChannel _channel = MethodChannel('in.jaihanumantex.dtbrands/native');
+  static const MethodChannel _channel = MethodChannel('com.jaihanumantex.dtbrands/native');
 
   static Future<bool> launchUpiIntent(String upiUri) async {
     final trimmed = upiUri.trim();

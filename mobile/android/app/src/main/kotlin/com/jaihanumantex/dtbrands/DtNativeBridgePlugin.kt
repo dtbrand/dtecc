@@ -1,4 +1,4 @@
-package `in`.jaihanumantex.dtbrands
+package com.jaihanumantex.dtbrands
 
 import android.content.Context
 import android.content.Intent
