@@ -20,6 +20,7 @@ class DtProductCard extends StatelessWidget {
     required this.onQuickView,
     required this.onToggleWishlist,
     this.onAddToBag,
+    this.onShare,
     this.actionLabel,
     this.topAiBadge,
     this.width,
@@ -32,6 +33,7 @@ class DtProductCard extends StatelessWidget {
   final VoidCallback onQuickView;
   final VoidCallback onToggleWishlist;
   final VoidCallback? onAddToBag;
+  final VoidCallback? onShare;
   final String? actionLabel;
   final String? topAiBadge;
   final double? width;
@@ -149,7 +151,7 @@ class DtProductCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      // Quick view button (hidden on compact mobile deal card per home.css:4913)
+                      // Quick view & share buttons (accessible on touch)
                       if (!compact)
                         Positioned(
                           top: 44,
@@ -166,6 +168,25 @@ class DtProductCard extends StatelessWidget {
                                 border: Border.all(color: DtColors.goldBorderLight),
                               ),
                               child: DtSvgIcons.eye(size: 14, color: DtColors.obsidian),
+                            ),
+                          ),
+                        ),
+                      if (onShare != null)
+                        Positioned(
+                          top: compact ? 40 : 80,
+                          right: compact ? 6 : 8,
+                          child: GestureDetector(
+                            onTap: onShare,
+                            child: Container(
+                              width: compact ? 28 : 30,
+                              height: compact ? 28 : 30,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: const Color(0xE6FFFFFF),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: DtColors.goldBorderLight),
+                              ),
+                              child: DtSvgIcons.share(size: compact ? 13 : 14, color: DtColors.obsidian),
                             ),
                           ),
                         ),

@@ -13,8 +13,10 @@ import '../../design_system/dt_tokens.dart';
 import '../../platform/dt_native_bridge.dart';
 import '../../shared/chrome/dt_bottom_bars.dart';
 import '../../shared/chrome/dt_headers.dart';
+import '../../shared/chrome/dt_master_footer.dart';
 import '../../shared/overlays/dt_extra_overlays.dart';
 import '../../shared/overlays/dt_overlays.dart';
+import '../../shared/widgets/dt_product_card.dart';
 import '../portals/b2b_widgets.dart';
 
 /// Native port of product.php (PDP) with:
@@ -452,41 +454,219 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                                         ),
                                       ),
                                     const SizedBox(height: 16),
+                                    // Dual Luxury Trust Strip (product.php:531-558)
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Container(
+                                            padding: const EdgeInsets.all(10),
+                                            decoration: BoxDecoration(
+                                              color: DtColors.goldPaleSoft,
+                                              borderRadius: BorderRadius.circular(10),
+                                              border: Border.all(color: DtColors.goldBorderLight),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Container(
+                                                  width: 32,
+                                                  height: 32,
+                                                  alignment: Alignment.center,
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0x33D4AF37),
+                                                    borderRadius: BorderRadius.circular(8),
+                                                  ),
+                                                  child: DtSvgIcons.sparkles(size: 15, color: DtColors.darkGold),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Text(
+                                                        '100% Quality',
+                                                        style: GoogleFonts.inter(
+                                                          color: DtColors.headingInk,
+                                                          fontSize: 11,
+                                                          fontWeight: FontWeight.w800,
+                                                        ),
+                                                      ),
+                                                      Text(
+                                                        p.fabric.isNotEmpty ? p.fabric : 'Authentic Fabric',
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: GoogleFonts.inter(color: DtColors.midText, fontSize: 9.8),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Container(
+                                            padding: const EdgeInsets.all(10),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFECFDF5),
+                                              borderRadius: BorderRadius.circular(10),
+                                              border: Border.all(color: const Color(0x4D15803D)),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Container(
+                                                  width: 32,
+                                                  height: 32,
+                                                  alignment: Alignment.center,
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0x2615803D),
+                                                    borderRadius: BorderRadius.circular(8),
+                                                  ),
+                                                  child: DtSvgIcons.truck(size: 15, color: DtColors.emerald),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Text(
+                                                        'Fast Delivery',
+                                                        style: GoogleFonts.inter(
+                                                          color: DtColors.headingInk,
+                                                          fontSize: 11,
+                                                          fontWeight: FontWeight.w800,
+                                                        ),
+                                                      ),
+                                                      Text(
+                                                        'Dispatch in 24–48h',
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: GoogleFonts.inter(color: DtColors.emerald, fontSize: 9.8, fontWeight: FontWeight.w600),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 14),
                                     DtEmeraldButton(
-                                      label: 'Order / Enquire on WhatsApp',
+                                      label: 'Instant Order via WhatsApp',
                                       onPressed: () => DtNativeBridge.openWhatsAppConcierge(
                                         phoneDigits: AppConfig.officialWhatsApp,
                                         message: 'Inquiry for ${p.title} (SKU: ${p.sku}) '
                                             'Color: $_selectedColor Size: $_selectedSize Qty: $_qty',
                                       ),
                                     ),
-                                    const SizedBox(height: 16),
-                                    _SpecTile('Fabric', p.fabric),
-                                    _SpecTile('Weave', p.weave),
-                                    _SpecTile('Zari Type', p.zariType),
-                                    _SpecTile('Blouse Piece', p.blousePiece),
-                                    _SpecTile('Occasion', p.occasion),
-                                    if (p.description.isNotEmpty) ...[
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        p.description,
-                                        style: GoogleFonts.inter(
-                                          color: DtColors.bodyText,
-                                          fontSize: 12.5,
-                                          height: 1.5,
-                                        ),
-                                      ),
-                                    ],
-                                    const SizedBox(height: 18),
-                                    Text(
-                                      'VERIFIED BUYER REVIEWS',
-                                      style: GoogleFonts.cinzel(
-                                        color: DtColors.darkGold,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w800,
+                                    const SizedBox(height: 14),
+                                    // Exact 3 Collapsible Luxury Accordions (product.php:711-833)
+                                    Theme(
+                                      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                                      child: Column(
+                                        children: [
+                                          _pdpAccordion(
+                                            title: 'Product Details',
+                                            icon: DtSvgIcons.boxPackage(size: 15, color: DtColors.darkGold),
+                                            initiallyExpanded: true,
+                                            child: Text(
+                                              p.description.isNotEmpty
+                                                  ? p.description
+                                                  : 'Detailed specifications have not been published for this product yet. Message us on WhatsApp and we will confirm them for you.',
+                                              style: GoogleFonts.inter(
+                                                color: DtColors.bodyText,
+                                                fontSize: 12.2,
+                                                height: 1.5,
+                                              ),
+                                            ),
+                                          ),
+                                          _pdpAccordion(
+                                            title: 'Fabric & Garment Specifications',
+                                            icon: DtSvgIcons.card(size: 15, color: DtColors.darkGold),
+                                            child: Column(
+                                              children: [
+                                                _SpecTile('Fabric', p.fabric),
+                                                _SpecTile('Weave', p.weave),
+                                                _SpecTile('Zari Type', p.zariType),
+                                                _SpecTile('Blouse Piece', p.blousePiece),
+                                                _SpecTile('Occasion', p.occasion),
+                                              ],
+                                            ),
+                                          ),
+                                          _pdpAccordion(
+                                            title: 'Fast Delivery, 100% Original & Fast Exchange',
+                                            icon: DtSvgIcons.shield(size: 15, color: DtColors.emerald),
+                                            child: Column(
+                                              children: [
+                                                _trustMiniCard(
+                                                  bg: DtColors.goldPaleSoft,
+                                                  border: DtColors.goldBorderLight,
+                                                  icon: DtSvgIcons.sparkles(size: 15, color: DtColors.darkGold),
+                                                  title: '100% Original Certified Handloom',
+                                                  desc: "Authentic ethnic couture directly sourced from DT Brand's master weavers with silk authenticity guarantee.",
+                                                ),
+                                                const SizedBox(height: 8),
+                                                _trustMiniCard(
+                                                  bg: const Color(0xFFECFDF5),
+                                                  border: const Color(0x4D15803D),
+                                                  icon: DtSvgIcons.bolt(size: 15, color: DtColors.emerald),
+                                                  title: 'Fast Express Priority Dispatch',
+                                                  desc: 'Dispatched within 24–48 hours with live SMS/WhatsApp shipment tracking across 19,000+ Indian pincodes.',
+                                                ),
+                                                const SizedBox(height: 8),
+                                                _trustMiniCard(
+                                                  bg: DtColors.infoBlueBg,
+                                                  border: const Color(0x4D1D4ED8),
+                                                  icon: DtSvgIcons.truck(size: 15, color: DtColors.infoBlue),
+                                                  title: '7-Day Fast Doorstep Exchange',
+                                                  desc: 'Zero-hassle size or fit exchanges arranged instantly with doorstep pickup via our dedicated WhatsApp concierge.',
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    const SizedBox(height: 8),
+                                    const SizedBox(height: 20),
+                                    // Verified Customer Reviews (product.php:839) — FIXED REAL API KEYS!
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'BOUTIQUE CLIENT SOCIAL PROOF',
+                                                style: GoogleFonts.inter(
+                                                  color: DtColors.darkGold,
+                                                  fontSize: 9.2,
+                                                  fontWeight: FontWeight.w800,
+                                                  letterSpacing: 0.9,
+                                                ),
+                                              ),
+                                              Text(
+                                                'Verified Customer Reviews',
+                                                style: GoogleFonts.cinzel(
+                                                  color: DtColors.headingInk,
+                                                  fontSize: 16.5,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        DtGoldButton(
+                                          label: 'Write a Review',
+                                          height: 34,
+                                          fontSize: 10.5,
+                                          uppercase: false,
+                                          onPressed: () => showDtWriteReviewModal(context, ref, p.id),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
                                     FutureBuilder<List<Map<String, dynamic>>>(
                                       future: ref.read(dtCommerceRepoProvider).fetchProductReviews(p.id),
                                       builder: (_, snap) {
@@ -498,9 +678,18 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                                         }
                                         final reviews = snap.data ?? const [];
                                         if (reviews.isEmpty) {
-                                          return Text(
-                                            'No approved reviews published for this weave yet.',
-                                            style: GoogleFonts.inter(color: DtColors.lightText, fontSize: 12),
+                                          return Container(
+                                            width: double.infinity,
+                                            padding: const EdgeInsets.all(14),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius: BorderRadius.circular(10),
+                                              border: Border.all(color: DtColors.softPlatinum),
+                                            ),
+                                            child: Text(
+                                              'No approved reviews published for this weave yet.',
+                                              style: GoogleFonts.inter(color: DtColors.lightText, fontSize: 12),
+                                            ),
                                           );
                                         }
                                         return Column(
@@ -508,12 +697,12 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                                             for (final r in reviews)
                                               Container(
                                                 width: double.infinity,
-                                                margin: const EdgeInsets.only(bottom: 8),
-                                                padding: const EdgeInsets.all(10),
+                                                margin: const EdgeInsets.only(bottom: 10),
+                                                padding: const EdgeInsets.all(12),
                                                 decoration: BoxDecoration(
                                                   color: Colors.white,
-                                                  borderRadius: BorderRadius.circular(10),
-                                                  border: Border.all(color: DtColors.softPlatinum),
+                                                  borderRadius: BorderRadius.circular(12),
+                                                  border: Border.all(color: DtColors.goldBorderLight),
                                                 ),
                                                 child: Column(
                                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -522,19 +711,62 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                                                       children: [
                                                         Expanded(
                                                           child: Text(
-                                                            (r['reviewer_name'] ?? r['name'] ?? 'Verified Buyer').toString(),
-                                                            style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 12),
+                                                            (r['customer_name'] ?? r['reviewer_name'] ?? r['name'] ?? 'Verified Buyer').toString(),
+                                                            style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 12.2),
                                                           ),
                                                         ),
                                                         if (r['rating'] is num)
                                                           DtFrostedRatingPill(rating: r['rating'] as num),
                                                       ],
                                                     ),
+                                                    if ((r['city'] ?? '').toString().isNotEmpty)
+                                                      Padding(
+                                                        padding: const EdgeInsets.only(top: 2),
+                                                        child: Text(
+                                                          '${r['city']} • ${(r['verified_buyer'] == 1 || r['verified_buyer'] == true) ? 'Verified Purchase' : 'Verified Buyer'}',
+                                                          style: GoogleFonts.inter(
+                                                            color: DtColors.emerald,
+                                                            fontSize: 10,
+                                                            fontWeight: FontWeight.w700,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    if ((r['review_title'] ?? '').toString().isNotEmpty)
+                                                      Padding(
+                                                        padding: const EdgeInsets.only(top: 5),
+                                                        child: Text(
+                                                          r['review_title'].toString(),
+                                                          style: GoogleFonts.inter(
+                                                            color: DtColors.headingInk,
+                                                            fontSize: 12,
+                                                            fontWeight: FontWeight.w800,
+                                                          ),
+                                                        ),
+                                                      ),
                                                     const SizedBox(height: 4),
                                                     Text(
-                                                      (r['comment'] ?? r['review'] ?? '').toString(),
-                                                      style: GoogleFonts.inter(color: DtColors.bodyText, fontSize: 12),
+                                                      (r['review_text'] ?? r['comment'] ?? r['review'] ?? '').toString(),
+                                                      style: GoogleFonts.inter(color: DtColors.bodyText, fontSize: 12, height: 1.45),
                                                     ),
+                                                    if ((r['store_reply'] ?? r['admin_reply'] ?? '').toString().trim().isNotEmpty)
+                                                      Container(
+                                                        width: double.infinity,
+                                                        margin: const EdgeInsets.only(top: 8),
+                                                        padding: const EdgeInsets.all(8),
+                                                        decoration: BoxDecoration(
+                                                          color: DtColors.goldPaleSoft,
+                                                          borderRadius: BorderRadius.circular(8),
+                                                          border: Border.all(color: DtColors.goldBorderLight),
+                                                        ),
+                                                        child: Text(
+                                                          "DT Brand's Reply: ${(r['store_reply'] ?? r['admin_reply']).toString()}",
+                                                          style: GoogleFonts.inter(
+                                                            color: DtColors.tickerStart,
+                                                            fontSize: 11,
+                                                            fontWeight: FontWeight.w600,
+                                                          ),
+                                                        ),
+                                                      ),
                                                   ],
                                                 ),
                                               ),
@@ -542,9 +774,16 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                                         );
                                       },
                                     ),
+                                    // Related Styles Rail (product.php:994)
+                                    _buildRelatedStyles(context, p),
                                   ],
                                 ),
                               ),
+                              DtMasterFooter(
+                                categories: ref.watch(dtContentProvider).valueOrNull?.categories ?? const [],
+                                publicContact: ref.watch(dtContentProvider).valueOrNull?.publicContact ?? const {},
+                              ),
+                              Container(height: 78, color: DtColors.obsidianDeep),
                             ],
                           ),
               ),
@@ -562,6 +801,141 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _pdpAccordion({
+    required String title,
+    required Widget icon,
+    required Widget child,
+    bool initiallyExpanded = false,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: DtColors.goldBorderLight),
+      ),
+      child: ExpansionTile(
+        initiallyExpanded: initiallyExpanded,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        iconColor: DtColors.darkGold,
+        collapsedIconColor: DtColors.darkGold,
+        leading: Container(
+          width: 32,
+          height: 32,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: DtColors.goldPaleSoft,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: icon,
+        ),
+        title: Text(
+          title,
+          style: GoogleFonts.inter(
+            color: DtColors.headingInk,
+            fontSize: 12.6,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        children: [child],
+      ),
+    );
+  }
+
+  Widget _trustMiniCard({
+    required Color bg,
+    required Color border,
+    required Widget icon,
+    required String title,
+    required String desc,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(padding: const EdgeInsets.only(top: 2), child: icon),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: GoogleFonts.inter(color: DtColors.headingInk, fontSize: 11.4, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  desc,
+                  style: GoogleFonts.inter(color: DtColors.bodyText, fontSize: 10.6, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRelatedStyles(BuildContext context, DtProduct current) {
+    final all = ref.watch(dtCatalogProductsProvider('ALL')).valueOrNull ?? const <DtProduct>[];
+    final related = all.where((item) => item.id != current.id).take(8).toList();
+    if (related.isEmpty) return const SizedBox.shrink();
+    final wishIds = ref.watch(dtWishlistIdsProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 22),
+        Text(
+          'Related Styles',
+          style: GoogleFonts.cinzel(
+            color: DtColors.headingInk,
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 318,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: related.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (_, i) {
+              final r = related[i];
+              return DtProductCard(
+                width: 162,
+                compact: true,
+                product: r,
+                isWishlisted: wishIds.contains(r.id),
+                onTap: () => context.push('/product/${r.id}'),
+                onQuickView: () => showDtQuickView(context, ref, r),
+                onToggleWishlist: () {
+                  final set = {...ref.read(dtWishlistIdsProvider)};
+                  final add = !set.contains(r.id);
+                  if (add) {
+                    set.add(r.id);
+                  } else {
+                    set.remove(r.id);
+                  }
+                  ref.read(dtWishlistIdsProvider.notifier).state = set;
+                  ref.read(dtWishlistCountProvider.notifier).state = set.length;
+                  ref.read(dtCommerceRepoProvider).setWishlistItem(productId: r.id, add: add).ignore();
+                },
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -598,6 +972,7 @@ class _SpecTile extends StatelessWidget {
       ),
     );
   }
+
 }
 
 class _ColorSwatchChip extends StatelessWidget {
@@ -667,4 +1042,5 @@ class _ColorSwatchChip extends StatelessWidget {
       ),
     );
   }
+
 }
