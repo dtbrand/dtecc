@@ -174,6 +174,13 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
         else categories = categories.slice(0, 6);
 
         let products = (prodRows.results || []).map((r) => normalizeProduct(r, session.userRole));
+        // Match the verified role visibility of the catalogue and PDP. Query-string
+        // role/channel hints must never expose Full Set search hits or suggestions.
+        const verifiedRole = String(session.userRole || 'guest').trim().toLowerCase();
+        const canSearchFullSet = Boolean(session.isAdmin) || ['retailer', 'wholesale', 'wholesaler'].includes(verifiedRole);
+        if (!canSearchFullSet) {
+            products = products.filter((p) => p.selling_type !== 'full_set');
+        }
         if (cat && cat.toLowerCase() !== 'all') {
             const normCat = cat.toLowerCase().replace(/(sarees|lehengas|kurtis)$/g, (m) => m.slice(0, -1));
             products = products.filter((p) => String(p.category_name || '').toLowerCase().includes(normCat));

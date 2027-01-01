@@ -1,0 +1,12 @@
+<!-- Merge into mobile/ios/Runner/Info.plist after `flutter create .` -->
+<key>LSApplicationQueriesSchemes</key>
+<array>
+    <string>upi</string>
+    <string>tez</string>
+    <string>gpay</string>
+    <string>phonepe</string>
+    <string>paytmmp</string>
+    <string>credpay</string>
+    <string>bhim</string>
+    <string>whatsapp</string>
+</array>
