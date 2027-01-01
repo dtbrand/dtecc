@@ -36,6 +36,59 @@ jobs:
       - run: flutter doctor -v
       - run: flutter create . --platforms=android --org=in.jaihanumantex.dtbrands
       - run: rm -f test/widget_test.dart
+      - name: Patch AndroidManifest (INTERNET, label, UPI queries) & register DtNativeBridgePlugin
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+
+          manifest_path = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          txt = manifest_path.read_text(encoding='utf-8')
+          if 'android.permission.INTERNET' not in txt:
+              txt = txt.replace(
+                  '<application',
+                  '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <application',
+                  1,
+              )
+          txt = re.sub(r'android:label="[^"]*"', 'android:label="DT Brand\'s"', txt, count=1)
+          upi_queries = pathlib.Path('android/app/src/main/AndroidManifest.queries.snippet.xml').read_text(encoding='utf-8')
+          upi_inner = re.search(r'<queries>([\s\S]*?)</queries>', upi_queries).group(1)
+          if 'android:scheme="upi"' not in txt:
+              if '</queries>' in txt:
+                  txt = txt.replace('</queries>', upi_inner + '\n    </queries>', 1)
+              else:
+                  txt = txt.replace('</manifest>', f'    <queries>{upi_inner}\n    </queries>\n</manifest>', 1)
+          manifest_path.write_text(txt, encoding='utf-8')
+
+          # Register DtNativeBridgePlugin inside generated MainActivity.kt
+          main_kts = list(pathlib.Path('android/app/src/main/kotlin').rglob('MainActivity.kt'))
+          if main_kts:
+              mp = main_kts[0]
+              orig = mp.read_text(encoding='utf-8')
+              if 'DtNativeBridgePlugin' not in orig:
+                  pkg_match = re.search(r'^package\s+(.+)$', orig, re.M)
+                  pkg_line = pkg_match.group(0) if pkg_match else 'package `in`.jaihanumantex.dtbrands'
+                  lines = [
+                      pkg_line,
+                      '',
+                      'import `in`.jaihanumantex.dtbrands.DtNativeBridgePlugin',
+                      'import io.flutter.embedding.android.FlutterActivity',
+                      'import io.flutter.embedding.engine.FlutterEngine',
+                      'import io.flutter.plugin.common.MethodChannel',
+                      '',
+                      'class MainActivity : FlutterActivity() {',
+                      '    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {',
+                      '        super.configureFlutterEngine(flutterEngine)',
+                      '        MethodChannel(',
+                      '            flutterEngine.dartExecutor.binaryMessenger,',
+                      '            "in.jaihanumantex.dtbrands/native",',
+                      '        ).setMethodCallHandler(DtNativeBridgePlugin(applicationContext))',
+                      '    }',
+                      '}',
+                      '',
+                  ]
+                  mp.write_text('\n'.join(lines), encoding='utf-8')
+          print("Patched:", manifest_path, main_kts)
+          PY
       - run: flutter pub get
       - run: dart format --output=none lib test || true
       - run: flutter analyze --no-fatal-infos
@@ -63,6 +116,19 @@ jobs:
           cache: true
       - run: flutter create . --platforms=ios --org=in.jaihanumantex.dtbrands
       - run: rm -f test/widget_test.dart
+      - name: Patch Info.plist UPI query schemes
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          plist = pathlib.Path('ios/Runner/Info.plist')
+          txt = plist.read_text(encoding='utf-8')
+          if 'LSApplicationQueriesSchemes' not in txt:
+              snippet = pathlib.Path('ios/Runner/Info.plist.queries.snippet.xml').read_text(encoding='utf-8')
+              body = re.sub(r'<!--[\s\S]*?-->', '', snippet).strip()
+              txt = txt.replace('</dict>\n</plist>', f'{body}\n</dict>\n</plist>', 1)
+              plist.write_text(txt, encoding='utf-8')
+          print("Patched:", plist)
+          PY
       - run: flutter pub get
       - run: flutter test
       - run: flutter build ios --release --no-codesign --dart-define=DT_ENV=staging
