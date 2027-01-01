@@ -76,6 +76,7 @@ class DtProduct {
     this.stockQty,
     this.badge = '',
     this.wholesalerMcq = false,
+    this.colorHexMap = const {},
   });
 
   final int id;
@@ -110,6 +111,7 @@ class DtProduct {
   final int? stockQty; // Nullable: never fabricated when omitted by server
   final String badge;
   final bool wholesalerMcq;
+  final Map<String, String> colorHexMap;
 
   bool get isFullSet => sellingType == 'full_set';
 
@@ -186,6 +188,11 @@ class DtProduct {
       stockQty: toNullableInt(json['stock_qty']),
       badge: (json['badge'] ?? '').toString(),
       wholesalerMcq: json['wholesaler_mcq'] == true,
+      colorHexMap: (json['color_hex_map'] is Map)
+          ? (json['color_hex_map'] as Map).map(
+              (k, v) => MapEntry(k.toString(), v.toString()),
+            )
+          : const {},
     );
   }
 
@@ -238,6 +245,14 @@ class DtBanner {
   final String imageMobileUrl;
   final String placement;
 
+  bool get isVideoMedia {
+    final target = (imageMobileUrl.isNotEmpty ? imageMobileUrl : imageUrl).toLowerCase();
+    return target.contains('.mp4') ||
+        target.contains('.webm') ||
+        target.contains('.mov') ||
+        target.contains('.m4v');
+  }
+
   factory DtBanner.fromJson(Map<String, dynamic> json) => DtBanner(
         id: (json['id'] as num?)?.toInt() ?? 0,
         title: (json['title'] ?? '').toString(),
@@ -258,6 +273,7 @@ class DtCategory {
     required this.slug,
     required this.image,
     required this.productsCount,
+    this.description = '',
   });
 
   final int id;
@@ -265,13 +281,15 @@ class DtCategory {
   final String slug;
   final String image;
   final int productsCount;
+  final String description;
 
   factory DtCategory.fromJson(Map<String, dynamic> json) => DtCategory(
         id: (json['id'] as num?)?.toInt() ?? 0,
         name: (json['name'] ?? '').toString(),
         slug: (json['slug'] ?? '').toString(),
-        image: (json['image'] ?? '').toString(),
+        image: (json['image'] ?? json['banner_image'] ?? '').toString(),
         productsCount: (json['products_count'] as num?)?.toInt() ?? 0,
+        description: (json['description'] ?? json['short_desc'] ?? '').toString(),
       );
 }
 

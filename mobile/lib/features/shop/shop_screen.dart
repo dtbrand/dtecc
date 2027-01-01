@@ -326,7 +326,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                                     crossAxisCount: cols,
                                     crossAxisSpacing: 10,
                                     mainAxisSpacing: 10,
-                                    childAspectRatio: 0.56,
+                                    childAspectRatio: 0.49,
                                   ),
                                   itemCount: _items.length,
                                   itemBuilder: (_, i) {
@@ -334,6 +334,22 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                                     return DtProductCard(
                                       product: p,
                                       isWishlisted: wishIds.contains(p.id),
+                                      actionLabel: 'Add to Bag',
+                                      onAddToBag: () async {
+                                        final opId = 'shop-atc-${DateTime.now().microsecondsSinceEpoch}-${p.id}';
+                                        final res = await ref.read(dtCommerceRepoProvider).addToCart(
+                                              productId: p.id,
+                                              qty: p.moq > 0 ? p.moq : 1,
+                                              operationId: opId,
+                                            );
+                                        if (!context.mounted) return;
+                                        if (res['success'] == true) {
+                                          ref.read(dtCartCountProvider.notifier).update((c) => c + (p.moq > 0 ? p.moq : 1));
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Added "${p.title}" to your bag.')),
+                                          );
+                                        }
+                                      },
                                       onTap: () => context.push('/product/${p.id}'),
                                       onQuickView: () => showDtQuickView(context, ref, p),
                                       onToggleWishlist: () {

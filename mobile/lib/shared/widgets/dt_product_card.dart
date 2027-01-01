@@ -19,6 +19,9 @@ class DtProductCard extends StatelessWidget {
     required this.onTap,
     required this.onQuickView,
     required this.onToggleWishlist,
+    this.onAddToBag,
+    this.actionLabel,
+    this.topAiBadge,
     this.width,
   });
 
@@ -27,6 +30,9 @@ class DtProductCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onQuickView;
   final VoidCallback onToggleWishlist;
+  final VoidCallback? onAddToBag;
+  final String? actionLabel;
+  final String? topAiBadge;
   final double? width;
 
   @override
@@ -89,6 +95,32 @@ class DtProductCard extends StatelessWidget {
                                 fit: BoxFit.contain,
                               ),
                       ),
+                      // Top-left authentic badge (.card-badge / .rec-badge-ai)
+                      if ((topAiBadge ?? product.badge).isNotEmpty)
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            decoration: BoxDecoration(
+                              gradient: topAiBadge != null
+                                  ? const LinearGradient(colors: [Color(0xFF181512), Color(0xFF3A3126)])
+                                  : const LinearGradient(colors: [Color(0xFF8A681F), Color(0xFFB8860B)]),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: const Color(0x66FDE68A)),
+                            ),
+                            child: Text(
+                              (topAiBadge ?? product.badge).toUpperCase(),
+                              maxLines: 1,
+                              style: GoogleFonts.inter(
+                                color: topAiBadge != null ? DtColors.goldAccentText : Colors.white,
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ),
+                        ),
                       // Top-right wishlist heart
                       Positioned(
                         top: 8,
@@ -226,6 +258,47 @@ class DtProductCard extends StatelessWidget {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
+                      if (onAddToBag != null && product.isPurchasable && product.inStock) ...[
+                        const SizedBox(height: 6),
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: onAddToBag,
+                            borderRadius: BorderRadius.circular(9),
+                            child: Ink(
+                              height: 32,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF8A681F), Color(0xFFB8860B), Color(0xFF715214)],
+                                ),
+                                borderRadius: BorderRadius.circular(9),
+                                border: Border.all(color: const Color(0x59FDE68A)),
+                                boxShadow: const [
+                                  BoxShadow(color: Color(0x408A681F), blurRadius: 8, offset: Offset(0, 3)),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  DtSvgIcons.bag(size: 12, color: Colors.white),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    actionLabel ?? 'Add to Bag',
+                                    style: GoogleFonts.inter(
+                                      color: Colors.white,
+                                      fontSize: 10.8,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.2,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  DtSvgIcons.chevronRight(size: 10, color: Colors.white),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

@@ -305,12 +305,19 @@ class _SubnavLinkPill extends StatelessWidget {
   }
 }
 
-/// Universal Master Header (includes/header.php) — NEVER replaced with default AppBar.
+/// Universal Master Header matching live `includes/shopheader.php` identically:
+/// - NO forced top ticker on Home/Shop (live site shows white bar + attached 30px gold subnav)
+/// - Home left: 3-line hamburger menu button (`#headerMobileMenuBtn`) + DT Brand's real logo
+/// - Non-home left: Back pill + DT Brand's real logo
+/// - Right: Search, Account, Wishlist (badge), Cart (badge)
+/// - Bottom: Attached royal gold sub-navigation bar (`#7A5B18 -> #9C7724 -> #7A5B18`) w/ spinning Reels pill
 class DtMasterHeader extends ConsumerWidget {
   const DtMasterHeader({
     super.key,
     required this.isHome,
     this.activeCategory = 'All',
+    this.showTicker = false,
+    this.onMenuTap,
     this.onCategoryTap,
     this.onSearchTap,
     this.onReelsTap,
@@ -320,6 +327,8 @@ class DtMasterHeader extends ConsumerWidget {
 
   final bool isHome;
   final String activeCategory;
+  final bool showTicker;
+  final VoidCallback? onMenuTap;
   final ValueChanged<String>? onCategoryTap;
   final VoidCallback? onSearchTap;
   final VoidCallback? onReelsTap;
@@ -351,14 +360,20 @@ class DtMasterHeader extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              DtAnnouncementTicker(announcements: announcements),
+              if (showTicker) DtAnnouncementTicker(announcements: announcements),
               SizedBox(
                 height: 58,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Row(
                     children: [
-                      if (!isHome) ...[
+                      if (isHome && onMenuTap != null) ...[
+                        _HeaderIconAction(
+                          onTap: onMenuTap!,
+                          child: DtSvgIcons.menu(size: 18, color: DtColors.darkText),
+                        ),
+                        const SizedBox(width: 8),
+                      ] else if (!isHome) ...[
                         _HeaderIconAction(
                           onTap: () => context.canPop() ? context.pop() : context.go('/'),
                           child: DtSvgIcons.back(size: 16, color: DtColors.darkText),
@@ -367,46 +382,42 @@ class DtMasterHeader extends ConsumerWidget {
                       ],
                       GestureDetector(
                         onTap: () => context.go('/'),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Image.asset(
-                              'assets/images/logo.webp',
-                              height: 34,
-                              errorBuilder: (_, __, ___) => Text(
-                                "DT BRAND'S",
-                                style: GoogleFonts.cinzel(
-                                  color: DtColors.darkGold,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 1.5,
-                                ),
-                              ),
+                        child: Image.asset(
+                          'assets/images/logo.webp',
+                          height: 34,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => Text(
+                            "DT BRAND'S",
+                            style: GoogleFonts.cinzel(
+                              color: DtColors.darkGold,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.5,
                             ),
-                          ],
+                          ),
                         ),
                       ),
                       const Spacer(),
                       _HeaderIconAction(
                         onTap: onSearchTap ?? () => context.push('/shop'),
-                        child: DtSvgIcons.search(size: 18, color: DtColors.darkText),
+                        child: DtSvgIcons.search(size: 17, color: DtColors.darkText),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 5),
                       _HeaderIconAction(
                         onTap: () => context.push('/account'),
-                        child: DtSvgIcons.user(size: 18, color: DtColors.darkText),
+                        child: DtSvgIcons.user(size: 17, color: DtColors.darkText),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 5),
                       _BadgedHeaderButton(
                         count: wishCount,
                         onTap: onWishlistTap ?? () => context.push('/wishlist'),
-                        child: DtSvgIcons.heart(size: 18, color: DtColors.darkText),
+                        child: DtSvgIcons.heart(size: 17, color: DtColors.darkText),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 5),
                       _BadgedHeaderButton(
                         count: cartCount,
                         onTap: onCartTap ?? () => context.push('/cart'),
-                        child: DtSvgIcons.bag(size: 18, color: DtColors.darkText),
+                        child: DtSvgIcons.bag(size: 17, color: DtColors.darkText),
                       ),
                     ],
                   ),

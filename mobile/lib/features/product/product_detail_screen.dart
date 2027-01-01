@@ -330,17 +330,21 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                                       ),
                                     if (p.colors.isNotEmpty) ...[
                                       const SizedBox(height: 14),
-                                      Text('Color', style: GoogleFonts.inter(fontWeight: FontWeight.w800)),
-                                      const SizedBox(height: 6),
+                                      Text(
+                                        'Color: $_selectedColor',
+                                        style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 12.5),
+                                      ),
+                                      const SizedBox(height: 8),
                                       Wrap(
                                         spacing: 8,
+                                        runSpacing: 8,
                                         children: [
                                           for (final c in p.colors)
-                                            ChoiceChip(
-                                              label: Text(c),
+                                            _ColorSwatchChip(
+                                              name: c,
+                                              hex: p.colorHexMap[c],
                                               selected: _selectedColor == c,
-                                              selectedColor: DtColors.goldPale,
-                                              onSelected: (_) => setState(() => _selectedColor = c),
+                                              onTap: () => setState(() => _selectedColor = c),
                                             ),
                                         ],
                                       ),
@@ -591,6 +595,75 @@ class _SpecTile extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ColorSwatchChip extends StatelessWidget {
+  const _ColorSwatchChip({
+    required this.name,
+    required this.selected,
+    required this.onTap,
+    this.hex,
+  });
+
+  final String name;
+  final String? hex;
+  final bool selected;
+  final VoidCallback onTap;
+
+  Color? _parseHex(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final clean = raw.replaceAll('#', '').trim();
+    if (clean.length == 6) {
+      final v = int.tryParse('FF$clean', radix: 16);
+      if (v != null) return Color(v);
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final swatch = _parseHex(hex);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? DtColors.goldPale : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? DtColors.darkGold : DtColors.softPlatinum,
+            width: selected ? 1.8 : 1.0,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (swatch != null) ...[
+              Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: swatch,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0x44000000)),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              name,
+              style: GoogleFonts.inter(
+                color: selected ? DtColors.tickerStart : DtColors.darkText,
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

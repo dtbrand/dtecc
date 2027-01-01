@@ -83,6 +83,30 @@ void main() {
       expect(r.products.first.id, 21);
     });
 
+    test('Parses DtBanner.isVideoMedia and color_hex_map accurately', () {
+      final videoBanner = DtBanner.fromJson({
+        'id': 13,
+        'title': 'DT Brand',
+        'image_url': '/media/uploads%2Fdt_hero.mp4',
+        'image_mobile_url': '/media/uploads%2Fdt_hero.mp4',
+      });
+      expect(videoBanner.isVideoMedia, isTrue);
+
+      final imgBanner = DtBanner.fromJson({
+        'id': 14,
+        'title': 'Pure Silk',
+        'image_url': '/media/uploads%2Fdt_sig.webp',
+      });
+      expect(imgBanner.isVideoMedia, isFalse);
+
+      final p = DtProduct.fromJson({
+        'id': 21,
+        'title': 'Banarasi Tissue',
+        'color_hex_map': {'Taupe': '#8B7D6B', 'Mustard Gold': '#D4AF37'},
+      });
+      expect(p.colorHexMap['Mustard Gold'], '#D4AF37');
+    });
+
     test('Parses DtContentPayload announcements and banners cleanly', () {
       final c = DtContentPayload.fromJson({
         'hero_banners': [
