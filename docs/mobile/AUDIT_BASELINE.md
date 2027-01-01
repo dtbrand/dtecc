@@ -87,10 +87,12 @@
 | `php tests/test_admin_master_audit.php` | **FAIL (real PHP/Worker gap)** | 0 missing admin links, 0 duplicate sidebar options, **4 missing PHP API files** (`api/media/dedupe.php`, `api/media/optimize.php`, `api/whatsapp/catalog-feed.xml`, `api/whatsapp/catalog-feed.csv` — Worker-only routes referenced by admin UI) |
 | `php scripts/check-class-loads.php` | **PASS** | 7/7 core classes OK |
 | `php -l api/search.php` + smoke | **PASS** | 0 errors; truthful empty response |
-| `flutter analyze` / `flutter test` | **BLOCKED** | `flutter` / `dart` SDK not installed on this Android Termux host |
-| Android APK / AAB build | **BLOCKED** | `java`, `gradle`, Android SDK not installed locally (CI workflow ready in `.github/workflows/mobile-build.yml`) |
-| iOS `--no-codesign` / IPA build | **BLOCKED** | Requires macOS + Xcode (CI workflow ready in `.github/workflows/mobile-build.yml`) |
-| Playwright browser visual diff / authenticated clicks | **BLOCKED** | Chromium / Playwright / isolated staging accounts not available locally |
+| `flutter analyze --no-fatal-infos` | **PASS (GitHub Actions #53150524517)** | **`No issues found! (ran in 16.1s)`** |
+| `flutter test` (Android & macOS iOS) | **PASS (GitHub Actions #53150524517)** | **12/12 passed** |
+| Android APK (`--release --dart-define=DT_ENV=staging`) | **PASS (GitHub Actions #53150524517)** | `app-release.apk` (`26.0 MB`), uploaded in artifact `dt-brands-android-staging` (ID `18405934336`) |
+| Android AAB (`--release --dart-define=DT_ENV=staging`) | **PASS (GitHub Actions #53150524517)** | `app-release.aab` (`26.3 MB`), uploaded in artifact `dt-brands-android-staging` (ID `18405934336`) |
+| iOS (`--release --no-codesign --dart-define=DT_ENV=staging`) | **PASS (GitHub Actions #53150524517)** | `Runner.app` (`58.7 MB`) on macOS arm64 (signed IPA requires Apple Developer signing assets) |
+| Playwright browser visual diff / authenticated clicks | **BLOCKED** | Chromium / Playwright / isolated staging accounts & D1/KV bindings (V6-005) not yet provisioned |
 | `composer` PHPUnit / PHPStan / `eslint` / `stylelint` | **BLOCKED** | `vendor/` and `node_modules/` not installed (no automatic install without user approval) |
 
 ---
