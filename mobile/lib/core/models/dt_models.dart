@@ -1,5 +1,5 @@
-/// Typed DTOs matching the exact Cloudflare Worker & PHP API contracts.
-/// Verified against cloudflare/lib/utils.js (normalizeProduct) and /api/*.php.
+// Typed DTOs matching the exact Cloudflare Worker & PHP API contracts.
+// Verified against cloudflare/lib/utils.js (normalizeProduct) and /api/*.php.
 
 enum DtUserRole {
   guest,

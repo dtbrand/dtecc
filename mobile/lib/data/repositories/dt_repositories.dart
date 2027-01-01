@@ -175,7 +175,7 @@ class DtCommerceRepository {
 
   Future<List<DtCartItem>> fetchCart() async {
     final res = await _client.getJson('/api/cart.php');
-    final raw = res['items'] ?? res['cart'] ?? const [];
+    final raw = res['items'] ?? res['cart'] ?? const <dynamic>[];
     return raw is List
         ? raw.whereType<Map<String, dynamic>>().map(DtCartItem.fromJson).toList()
         : const [];
