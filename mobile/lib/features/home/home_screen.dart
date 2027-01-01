@@ -108,12 +108,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         children: [
           Column(
             children: [
-              // Exact live Home header (shopheader.php: hamburger + logo + icons + 30px gold subnav)
+              // Exact live Home header (shopheader.php: hamburger + logo + inline search + icons + gold subnav)
               DtMasterHeader(
                 isHome: true,
-                onMenuTap: () => showDtHomeMenuDrawer(context, ref),
+                onMenuTap: () => showDtHomeMenuDrawer(
+                  context,
+                  ref,
+                  onReelsTap: () => showDtReelsOverlay(context, ref, products),
+                  onWishlistTap: () => showDtWishlistDrawer(context, ref),
+                  onCartTap: () => showDtCartDrawer(context, ref),
+                ),
                 onReelsTap: () => showDtReelsOverlay(context, ref, products),
-                onSearchTap: () => context.push('/shop'),
                 onWishlistTap: () => showDtWishlistDrawer(context, ref),
                 onCartTap: () => showDtCartDrawer(context, ref),
               ),
@@ -169,9 +174,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       // 8. Recently Viewed (conditional)
                       _RecentlyViewedSection(allProducts: products),
-                      // 9. Heritage Reviews Trust Band
-                      const _ReviewsBannerSection(),
-                      // 10. Dark Luxury Shoppable Video Reels Strip (hidden if empty)
+                      // 9. Verified Buyer Feedback (3-tab track + live approved API reviews)
+                      const _ReviewsLuxurySection(),
+                      // 10. Light Warm Gold Shoppable Video Reels Strip (assets/css/home.css:12038)
                       if (reelProducts.isNotEmpty)
                         _ReelsStripSection(
                           reelProducts: reelProducts,
@@ -197,8 +202,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           Align(
             alignment: Alignment.bottomCenter,
             child: DtHomeSmartBottomFooter(
-              activeTab: 'shop',
-              onMenuTap: () => showDtHomeMenuDrawer(context, ref),
+              activeTab: '',
+              onMenuTap: () => showDtHomeMenuDrawer(
+                context,
+                ref,
+                onReelsTap: () => showDtReelsOverlay(context, ref, products),
+                onWishlistTap: () => showDtWishlistDrawer(context, ref),
+                onCartTap: () => showDtCartDrawer(context, ref),
+              ),
               onShopTap: () => context.push('/shop'),
               onReelsTap: () => showDtReelsOverlay(context, ref, products),
               onWishlistTap: () => showDtWishlistDrawer(context, ref),
@@ -835,8 +846,9 @@ class _TrendingRailSection extends ConsumerWidget {
   }
 }
 
-/// 5. Deals & Flash Sale Section (exact warm `#FFFCF5 -> #F9F3E6` radial gold band + Claim Deal ›).
-class _DealsSection extends ConsumerWidget {
+/// 5. Deal of the Day — Live Flash Offers (exact warm `#FFFCF5 -> #F9F3E6` band,
+/// 2-row horizontal scrolling track on mobile matching `assets/css/home.css:4878`).
+class _DealsSection extends ConsumerStatefulWidget {
   const _DealsSection({
     required this.products,
     required this.isLoading,
@@ -852,7 +864,42 @@ class _DealsSection extends ConsumerWidget {
   final ValueChanged<DtProduct> onClaimDeal;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_DealsSection> createState() => _DealsSectionState();
+}
+
+class _DealsSectionState extends ConsumerState<_DealsSection> {
+  final ScrollController _scrollCtrl = ScrollController();
+  double _progress = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollCtrl.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scrollCtrl.hasClients) return;
+    final max = _scrollCtrl.position.maxScrollExtent;
+    final next = max > 0 ? (_scrollCtrl.offset / max).clamp(0.0, 1.0) : 0.0;
+    if ((next - _progress).abs() > 0.01) {
+      setState(() => _progress = next);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.removeListener(_onScroll);
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenW = MediaQuery.sizeOf(context).width;
+    final cardW = ((screenW - 24 - 12) / 2.18).clamp(148.0, 220.0);
+    final useTwoRows = widget.products.length > 2;
+    final cols = useTwoRows ? (widget.products.length / 2).ceil() : widget.products.length;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 20, 12, 18),
       decoration: const BoxDecoration(
@@ -870,52 +917,74 @@ class _DealsSection extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _SectionHeading(
-            tag: 'LIMITED OFFERS',
-            title: 'Flash Sale Deals',
-            subtitle: 'Direct Surat mill rates with instant savings',
+            tag: 'LIVE FLASH OFFERS',
+            title: 'Deal of the Day — Live Flash Offers',
+            subtitle: 'Handpicked Surat heirloom weaves at limited-window atelier flash pricing',
             onViewAll: () => context.push('/shop?sort=discount'),
           ),
           const SizedBox(height: 12),
-          if (isLoading && products.isEmpty)
+          if (widget.isLoading && widget.products.isEmpty)
             const Center(child: CircularProgressIndicator(color: DtColors.darkGold))
           else
-            SizedBox(
-              height: 368,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: products.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
-                itemBuilder: (_, i) {
-                  final p = products[i];
-                  return DtProductCard(
-                    width: 180,
-                    product: p,
-                    isWishlisted: wishIds.contains(p.id),
-                    actionLabel: 'Claim Deal',
-                    onAddToBag: () => onClaimDeal(p),
-                    onTap: () => context.push('/product/${p.id}'),
-                    onQuickView: () => showDtQuickView(context, ref, p),
-                    onToggleWishlist: () => onToggleWish(p.id),
-                  );
-                },
+            SingleChildScrollView(
+              controller: _scrollCtrl,
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var c = 0; c < cols; c++)
+                    Padding(
+                      padding: EdgeInsets.only(right: c == cols - 1 ? 0 : 10),
+                      child: SizedBox(
+                        width: cardW,
+                        child: Column(
+                          children: [
+                            _buildDealCard(context, widget.products[useTwoRows ? c * 2 : c]),
+                            if (useTwoRows && (c * 2 + 1) < widget.products.length) ...[
+                              const SizedBox(height: 10),
+                              _buildDealCard(context, widget.products[c * 2 + 1]),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerRight,
-            child: DtPaleButton(
-              label: 'Explore All Deals →',
-              height: 32,
-              onPressed: () => context.push('/shop?sort=discount'),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: _GoldProgressTrack(progress: _progress),
+              ),
+              const SizedBox(width: 12),
+              DtPaleButton(
+                label: 'Explore All Deals →',
+                height: 32,
+                onPressed: () => context.push('/shop?sort=discount'),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
+
+  Widget _buildDealCard(BuildContext context, DtProduct p) {
+    return DtProductCard(
+      product: p,
+      compact: true,
+      isWishlisted: widget.wishIds.contains(p.id),
+      actionLabel: 'Claim Deal',
+      onAddToBag: () => widget.onClaimDeal(p),
+      onTap: () => context.push('/product/${p.id}'),
+      onQuickView: () => showDtQuickView(context, ref, p),
+      onToggleWishlist: () => widget.onToggleWish(p.id),
+    );
+  }
 }
 
-/// 6. Signature Collection Banner (uses live `image_mobile_url`!).
+/// 6. Signature Collections Banner (uses live `image_mobile_url`!).
 class _SignatureBannerSection extends StatelessWidget {
   const _SignatureBannerSection({required this.banners});
   final List<DtBanner> banners;
@@ -926,89 +995,101 @@ class _SignatureBannerSection extends StatelessWidget {
     final img = AppConfig.resolveMediaUrl(b.imageMobileUrl.isNotEmpty ? b.imageMobileUrl : b.imageUrl);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 18, 12, 8),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: AspectRatio(
-          aspectRatio: 4 / 5,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              CachedNetworkImage(imageUrl: img, fit: BoxFit.cover),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [Color(0xE0181512), Color(0x22181512), Colors.transparent],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _SectionHeading(
+            tag: 'EDITORIAL CURATIONS',
+            title: 'Signature Collections',
+            onViewAll: () => context.push('/shop'),
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: AspectRatio(
+              aspectRatio: 4 / 5,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  CachedNetworkImage(imageUrl: img, fit: BoxFit.cover),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [Color(0xE0181512), Color(0x22181512), Colors.transparent],
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 18,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (b.badge.isNotEmpty)
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 6),
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: DtColors.obsidianDeep,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: DtColors.goldRadiant),
-                        ),
-                        child: Text(
-                          b.badge.toUpperCase(),
-                          style: GoogleFonts.inter(
-                            color: DtColors.goldAccentText,
-                            fontSize: 9,
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 18,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (b.badge.isNotEmpty)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: DtColors.obsidianDeep,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: DtColors.goldRadiant),
+                            ),
+                            child: Text(
+                              b.badge.toUpperCase(),
+                              style: GoogleFonts.inter(
+                                color: DtColors.goldAccentText,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.9,
+                              ),
+                            ),
+                          ),
+                        Text(
+                          b.title,
+                          style: GoogleFonts.cinzel(
+                            color: DtColors.goldPaleSoft,
+                            fontSize: 20,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 0.9,
+                            height: 1.15,
                           ),
                         ),
-                      ),
-                    Text(
-                      b.title,
-                      style: GoogleFonts.cinzel(
-                        color: DtColors.goldPaleSoft,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        height: 1.15,
-                      ),
+                        if (b.subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            b.subtitle,
+                            style: GoogleFonts.inter(color: const Color(0xE6FFFFFF), fontSize: 11.5),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: 170,
+                          child: DtGoldButton(
+                            label: b.ctaText,
+                            height: 38,
+                            fontSize: 11,
+                            uppercase: false,
+                            onPressed: () => context.push('/shop'),
+                          ),
+                        ),
+                      ],
                     ),
-                    if (b.subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        b.subtitle,
-                        style: GoogleFonts.inter(color: const Color(0xE6FFFFFF), fontSize: 11.5),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: 170,
-                      child: DtGoldButton(
-                        label: b.ctaText,
-                        height: 38,
-                        fontSize: 11,
-                        uppercase: false,
-                        onPressed: () => context.push('/shop'),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
-/// 7. Recommended For You (with interactive Category Filter Pills + AI match badge).
-class _RecommendedSection extends ConsumerWidget {
+/// 7. Recommended For You — exact 2-row horizontal scroll track (`rec-scroll-track`
+/// in `assets/css/home.css:10015`) with interactive Category Filter Pills + AI match badge.
+class _RecommendedSection extends ConsumerStatefulWidget {
   const _RecommendedSection({
     required this.allProducts,
     required this.filteredProducts,
@@ -1030,14 +1111,50 @@ class _RecommendedSection extends ConsumerWidget {
   final ValueChanged<DtProduct> onAddToBag;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (allProducts.isEmpty) return const SizedBox.shrink();
+  ConsumerState<_RecommendedSection> createState() => _RecommendedSectionState();
+}
+
+class _RecommendedSectionState extends ConsumerState<_RecommendedSection> {
+  final ScrollController _scrollCtrl = ScrollController();
+  double _progress = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollCtrl.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scrollCtrl.hasClients) return;
+    final max = _scrollCtrl.position.maxScrollExtent;
+    final next = max > 0 ? (_scrollCtrl.offset / max).clamp(0.0, 1.0) : 0.0;
+    if ((next - _progress).abs() > 0.01) {
+      setState(() => _progress = next);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.removeListener(_onScroll);
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.allProducts.isEmpty) return const SizedBox.shrink();
     final width = MediaQuery.sizeOf(context).width;
-    final cols = width >= DtBreakpoints.wide ? 4 : (width >= DtBreakpoints.tablet ? 3 : 2);
-    final pills = ['All', ...categories.map((c) => c.name)];
+    final isWide = width >= DtBreakpoints.tablet;
+    final cardW = isWide
+        ? ((width - 24 - 24) / 3).clamp(180.0, 240.0)
+        : ((width - 24 - 10) / 2).clamp(146.0, 210.0);
+    final items = widget.filteredProducts;
+    final useTwoRows = items.length > 2;
+    final cols = useTwoRows ? (items.length / 2).ceil() : items.length;
+    final pills = ['All', ...widget.categories.map((c) => c.name)];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 18, 12, 10),
+      padding: const EdgeInsets.fromLTRB(12, 22, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1055,52 +1172,70 @@ class _RecommendedSection extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      label: Text(pill == 'All' ? 'All Picks (${allProducts.length})' : pill),
-                      selected: selectedCategory == pill,
+                      label: Text(pill == 'All' ? 'All Picks (${widget.allProducts.length})' : pill),
+                      selected: widget.selectedCategory == pill,
                       selectedColor: DtColors.obsidian,
                       backgroundColor: DtColors.goldPaleSoft,
                       side: BorderSide(
-                        color: selectedCategory == pill ? DtColors.goldRadiant : DtColors.goldBorderLight,
+                        color: widget.selectedCategory == pill ? DtColors.goldRadiant : DtColors.goldBorderLight,
                       ),
                       labelStyle: GoogleFonts.inter(
-                        color: selectedCategory == pill ? DtColors.goldAccentText : DtColors.tickerStart,
+                        color: widget.selectedCategory == pill ? DtColors.goldAccentText : DtColors.tickerStart,
                         fontSize: 11.2,
                         fontWeight: FontWeight.w700,
                       ),
-                      onSelected: (_) => onSelectCategory(pill),
+                      onSelected: (_) => widget.onSelectCategory(pill),
                     ),
                   ),
               ],
             ),
           ),
           const SizedBox(height: 12),
-          GridView.builder(
-            shrinkWrap: true,
-            padding: EdgeInsets.zero,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: cols,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 0.49,
+          SingleChildScrollView(
+            controller: _scrollCtrl,
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var c = 0; c < cols; c++)
+                  Padding(
+                    padding: EdgeInsets.only(right: c == cols - 1 ? 0 : 10),
+                    child: SizedBox(
+                      width: cardW,
+                      child: Column(
+                        children: [
+                          _buildRecCard(context, items[useTwoRows ? c * 2 : c], useTwoRows ? c * 2 : c),
+                          if (useTwoRows && (c * 2 + 1) < items.length) ...[
+                            const SizedBox(height: 10),
+                            _buildRecCard(context, items[c * 2 + 1], c * 2 + 1),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            itemCount: filteredProducts.length,
-            itemBuilder: (_, i) {
-              final p = filteredProducts[i];
-              return DtProductCard(
-                product: p,
-                isWishlisted: wishIds.contains(p.id),
-                topAiBadge: '${95 + (i % 5)}% Match',
-                actionLabel: 'Add to Bag',
-                onAddToBag: () => onAddToBag(p),
-                onTap: () => context.push('/product/${p.id}'),
-                onQuickView: () => showDtQuickView(context, ref, p),
-                onToggleWishlist: () => onToggleWish(p.id),
-              );
-            },
           ),
+          if (cols > 1) ...[
+            const SizedBox(height: 10),
+            _GoldProgressTrack(progress: _progress),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildRecCard(BuildContext context, DtProduct p, int index) {
+    return DtProductCard(
+      product: p,
+      compact: true,
+      isWishlisted: widget.wishIds.contains(p.id),
+      topAiBadge: '${95 + (index % 5)}% Match',
+      actionLabel: 'Add to Bag',
+      onAddToBag: () => widget.onAddToBag(p),
+      onTap: () => context.push('/product/${p.id}'),
+      onQuickView: () => showDtQuickView(context, ref, p),
+      onToggleWishlist: () => widget.onToggleWish(p.id),
     );
   }
 }
@@ -1123,7 +1258,7 @@ class _RecentlyViewedSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const _SectionHeading(tag: 'RECENTLY VIEWED', title: 'Continue Browsing'),
+              const _SectionHeading(tag: 'BROWSING HISTORY', title: 'Recently Viewed Products'),
               const SizedBox(height: 10),
               SizedBox(
                 height: 112,
@@ -1157,41 +1292,579 @@ class _RecentlyViewedSection extends StatelessWidget {
   }
 }
 
-class _ReviewsBannerSection extends StatelessWidget {
-  const _ReviewsBannerSection();
+class _ReviewCardData {
+  const _ReviewCardData({
+    required this.name,
+    required this.location,
+    required this.badge,
+    required this.productPill,
+    required this.text,
+    required this.initials,
+    required this.rating,
+    required this.avatarBg,
+    required this.badgeBg,
+    required this.badgeFg,
+  });
+
+  final String name;
+  final String location;
+  final String badge;
+  final String productPill;
+  final String text;
+  final String initials;
+  final int rating;
+  final Color avatarBg;
+  final Color badgeBg;
+  final Color badgeFg;
+}
+
+/// 9. Exact Verified Buyer Feedback Section (`#section-reviews` in `index.php:766-1251`)
+/// with 3 interactive tab pills, prev/next scroll arrows, live `/api/reviews.php?status=approved`
+/// cards in Retail tab + exact storefront partner cards across all 3 tabs, and progress rail.
+class _ReviewsLuxurySection extends ConsumerStatefulWidget {
+  const _ReviewsLuxurySection();
+
+  @override
+  ConsumerState<_ReviewsLuxurySection> createState() => _ReviewsLuxurySectionState();
+}
+
+class _ReviewsLuxurySectionState extends ConsumerState<_ReviewsLuxurySection> {
+  String _tab = 'customers';
+  final ScrollController _scrollCtrl = ScrollController();
+  double _progress = 0.0;
+  final Set<String> _expanded = {};
+
+  static const List<_ReviewCardData> _retailShowcase = [
+    _ReviewCardData(
+      name: 'Pooja Sharma',
+      location: 'Mumbai • Owner, Pooja Designer Home Boutique',
+      badge: 'Home Boutique',
+      productPill: 'Small Batch 4pc Trial Lot • Silk Sarees',
+      text:
+          "I run a home boutique in Mumbai. DT Brand's 4-piece low MOQ lots let me curate fresh Surat silk sarees every 10 days without blocking huge capital. My boutique clients are thrilled with the rich zari finish!",
+      initials: 'PS',
+      rating: 5,
+      avatarBg: Color(0xFF8A681F),
+      badgeBg: Color(0xFFFAF5E8),
+      badgeFg: Color(0xFF705114),
+    ),
+    _ReviewCardData(
+      name: 'Ananya Patel',
+      location: 'Ahmedabad • Owner, Ananya Ethnic Wear Shop',
+      badge: 'Small Shop Owner',
+      productPill: '100% GST ITC Invoices • Direct Surat Rates',
+      text:
+          'Opening our small saree shop in Ahmedabad was made completely hassle-free with DT Brand. Authentic manufacturer pricing, fast 48-hour door delivery, and genuine GST ITC bills for full input tax credit.',
+      initials: 'AP',
+      rating: 5,
+      avatarBg: Color(0xFFB45309),
+      badgeBg: Color(0xFFFAF5E8),
+      badgeFg: Color(0xFF705114),
+    ),
+    _ReviewCardData(
+      name: 'Ritu Kapoor',
+      location: 'Delhi • Founder, Ritu Bridal Studio & Boutique',
+      badge: 'Boutique Designer',
+      productPill: 'Mix & Match Lots • Bridal Velvet Lehengas',
+      text:
+          'We stock bridal lehengas and festive kurti sets for our boutique clients. The craftsmanship and heavy zardozi embroidery are flawless. 9 out of 10 walk-in customers buy on their first visit!',
+      initials: 'RK',
+      rating: 5,
+      avatarBg: Color(0xFF15803D),
+      badgeBg: Color(0xFFFAF5E8),
+      badgeFg: Color(0xFF705114),
+    ),
+    _ReviewCardData(
+      name: 'Meenakshi Sundaram',
+      location: 'Chennai • Owner, Sri Meenakshi Retail Silks',
+      badge: 'Town Retail Shop',
+      productPill: 'Express Courier • Door Counter Delivery',
+      text:
+          'For our town retail counter, ordering 8 to 16 sarees weekly has doubled our profit margins. The packaging is sturdy with zero damage, and the margin gives us a huge edge over local traders.',
+      initials: 'MS',
+      rating: 5,
+      avatarBg: Color(0xFF4338CA),
+      badgeBg: Color(0xFFFAF5E8),
+      badgeFg: Color(0xFF705114),
+    ),
+    _ReviewCardData(
+      name: 'Shreya Mukherjee',
+      location: 'Kolkata • Owner, Shreya Boutique & Studio',
+      badge: 'Home Studio Seller',
+      productPill: 'HD Draping Videos • Advance Client Bookings',
+      text:
+          'As a home boutique seller, having HD model draping videos and zero-watermark photos lets me take advance pre-orders effortlessly. DT Brand is our most reliable sourcing partner.',
+      initials: 'SM',
+      rating: 5,
+      avatarBg: Color(0xFF7E22CE),
+      badgeBg: Color(0xFFFAF5E8),
+      badgeFg: Color(0xFF705114),
+    ),
+  ];
+
+  static const List<_ReviewCardData> _resellerShowcase = [
+    _ReviewCardData(
+      name: 'Sunita Mehta',
+      location: 'Pune • WhatsApp Reseller (₹48k/mo)',
+      badge: 'Top Reseller',
+      productPill: 'Monthly Margin: ₹48,200 Pure Profit',
+      text:
+          "I started reselling DT Brand's sarees on WhatsApp 4 months ago. Last month I earned ₹48,200 pure margin! Customers love the unbranded white-label packaging.",
+      initials: 'SM',
+      rating: 5,
+      avatarBg: Color(0xFF059669),
+      badgeBg: Color(0xFFECFDF5),
+      badgeFg: Color(0xFF047857),
+    ),
+    _ReviewCardData(
+      name: 'Kavita Gupta',
+      location: 'Jaipur • Instagram Boutique Owner',
+      badge: 'Top Reseller',
+      productPill: '1-Tap Social Smart Share',
+      text:
+          '1-tap WhatsApp sharing makes it effortless. The photos have zero watermarks, so my clients believe I stock everything in my own boutique.',
+      initials: 'KG',
+      rating: 5,
+      avatarBg: Color(0xFFE11D48),
+      badgeBg: Color(0xFFECFDF5),
+      badgeFg: Color(0xFF047857),
+    ),
+    _ReviewCardData(
+      name: 'Deepa Nair',
+      location: 'Kochi • Verified Reseller',
+      badge: 'Top Reseller',
+      productPill: 'Weekly Direct Bank Payouts',
+      text:
+          'Payouts are credited directly to my bank account every Monday without fail. I have made over ₹1.4 Lakh total profit in 6 months.',
+      initials: 'DN',
+      rating: 5,
+      avatarBg: Color(0xFF0891B2),
+      badgeBg: Color(0xFFECFDF5),
+      badgeFg: Color(0xFF047857),
+    ),
+    _ReviewCardData(
+      name: 'Preeti Verma',
+      location: 'Lucknow • Social Seller',
+      badge: 'Top Reseller',
+      productPill: 'HD Live Video Reels Media',
+      text:
+          'High-definition video reels and model draping clips help me close 8-10 saree orders every single day on Facebook Marketplace.',
+      initials: 'PV',
+      rating: 5,
+      avatarBg: Color(0xFF8A681F),
+      badgeBg: Color(0xFFECFDF5),
+      badgeFg: Color(0xFF047857),
+    ),
+  ];
+
+  static const List<_ReviewCardData> _wholesaleShowcase = [
+    _ReviewCardData(
+      name: 'Venkatesh Rao',
+      location: 'Hyderabad • Retail Showroom Chain',
+      badge: 'Wholesale Buyer',
+      productPill: 'Monthly 100+ Pieces Lot • GST Invoices',
+      text:
+          'We order 50–100 pieces monthly for our 3 retail boutiques in Hyderabad. The tiered volume slabs save us over 20% compared to local middleman traders.',
+      initials: 'VR',
+      rating: 5,
+      avatarBg: Color(0xFF4338CA),
+      badgeBg: Color(0xFFEEF2FF),
+      badgeFg: Color(0xFF3730A3),
+    ),
+    _ReviewCardData(
+      name: 'Mukesh Shah',
+      location: 'Surat & Kolkata • Textile Trader',
+      badge: 'Wholesale Buyer',
+      productPill: 'Pan-India Transport Parcel Delivery',
+      text:
+          'Best factory pricing straight from the Surat loom. GST billing is prompt, and transit parcel delivery to Kolkata is 100% insured and reliable.',
+      initials: 'MS',
+      rating: 5,
+      avatarBg: Color(0xFFB45309),
+      badgeBg: Color(0xFFEEF2FF),
+      badgeFg: Color(0xFF3730A3),
+    ),
+    _ReviewCardData(
+      name: 'Sangeeta Deshmukh',
+      location: 'Nagpur, Maharashtra • Boutique Owner',
+      badge: 'Wholesale Buyer',
+      productPill: 'Low MOQ Trial Packs (4-8 Pcs)',
+      text:
+          'Mix & match catalog trial lots allow us to test trending bridal colors with zero inventory risk. Our boutique sales doubled within 90 days.',
+      initials: 'SD',
+      rating: 5,
+      avatarBg: Color(0xFF7E22CE),
+      badgeBg: Color(0xFFEEF2FF),
+      badgeFg: Color(0xFF3730A3),
+    ),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollCtrl.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scrollCtrl.hasClients) return;
+    final max = _scrollCtrl.position.maxScrollExtent;
+    final next = max > 0 ? (_scrollCtrl.offset / max).clamp(0.0, 1.0) : 0.0;
+    if ((next - _progress).abs() > 0.01) {
+      setState(() => _progress = next);
+    }
+  }
+
+  void _slide(double delta) {
+    if (!_scrollCtrl.hasClients) return;
+    final target = (_scrollCtrl.offset + delta).clamp(0.0, _scrollCtrl.position.maxScrollExtent);
+    _scrollCtrl.animateTo(target, duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.removeListener(_onScroll);
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final liveReviews = ref.watch(dtApprovedReviewsProvider).valueOrNull ?? const [];
+    final liveCards = liveReviews.map((row) {
+      final name = (row['customer_name'] ?? 'Verified Buyer').toString().trim();
+      final city = (row['city'] ?? 'India').toString().trim();
+      final title = (row['review_title'] ?? "DT Brand's Ethnic Collection").toString().trim();
+      final text = (row['review_text'] ?? '').toString().trim();
+      final rating = ((row['rating'] as num?)?.toInt() ?? 5).clamp(1, 5);
+      final words = name.replaceAll(RegExp(r'[^A-Za-z\s]'), '').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+      final init = words.length >= 2
+          ? '${words[0][0]}${words[1][0]}'.toUpperCase()
+          : (name.length >= 2 ? name.substring(0, 2).toUpperCase() : 'DT');
+      return _ReviewCardData(
+        name: name.isEmpty ? 'Verified Buyer' : name,
+        location: '$city • Verified Storefront Review',
+        badge: row['verified_buyer'] == 1 || row['verified_buyer'] == true
+            ? 'Verified Purchase'
+            : 'Verified Buyer',
+        productPill: title.isEmpty ? 'DT Brand Ethnic Collection' : title,
+        text: text,
+        initials: init,
+        rating: rating,
+        avatarBg: const Color(0xFF8A681F),
+        badgeBg: const Color(0xFFECFDF5),
+        badgeFg: const Color(0xFF047857),
+      );
+    }).where((c) => c.text.isNotEmpty).toList();
+
+    final cards = _tab == 'resellers'
+        ? _resellerShowcase
+        : (_tab == 'wholesale' ? _wholesaleShowcase : [...liveCards, ..._retailShowcase]);
+
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 14, 12, 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: DtColors.goldPaleSoft,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: DtColors.goldBorderLight),
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(12, 22, 12, 20),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFCFAF5), Color(0xFFF7F2E7)],
+        ),
+        border: Border(
+          top: BorderSide(color: Color(0x268A681F)),
+          bottom: BorderSide(color: Color(0x268A681F)),
+        ),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          DtSvgIcons.shield(size: 26, color: DtColors.emerald),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
+          Row(
+            children: [
+              DtSvgIcons.sparkles(size: 12, color: DtColors.darkGold),
+              const SizedBox(width: 5),
+              Text(
+                'VERIFIED BUYER FEEDBACK',
+                style: GoogleFonts.inter(
+                  color: DtColors.darkGold,
+                  fontSize: 9.8,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.0,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            'What Our Customers, Resellers & Wholesalers Say',
+            style: GoogleFonts.cinzel(
+              color: DtColors.headingInk,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              height: 1.18,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Over 50,000+ verified buyers across India rate us 4.9/5 stars for authenticity, margin & express speed.',
+            style: GoogleFonts.inter(color: DtColors.midText, fontSize: 11.2, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          // 3 Tab Filter Pills + Prev/Next Scroll Arrows
+          Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _revTabPill('customers', 'Retail Boutiques & Shops'),
+                      const SizedBox(width: 6),
+                      _revTabPill('resellers', 'Resellers'),
+                      const SizedBox(width: 6),
+                      _revTabPill('wholesale', 'Wholesalers'),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              _revArrowBtn(DtSvgIcons.chevronLeft(size: 13, color: DtColors.tickerStart), () => _slide(-280)),
+              const SizedBox(width: 4),
+              _revArrowBtn(DtSvgIcons.chevronRight(size: 13, color: DtColors.tickerStart), () => _slide(280)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            controller: _scrollCtrl,
+            scrollDirection: Axis.horizontal,
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Verified Handloom Reviews',
-                  style: GoogleFonts.cinzel(
-                    color: DtColors.headingInk,
-                    fontSize: 13.5,
+                for (var i = 0; i < cards.length; i++)
+                  Padding(
+                    padding: EdgeInsets.only(right: i == cards.length - 1 ? 0 : 10),
+                    child: _buildReviewCard(cards[i], '${_tab}_$i'),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          _GoldProgressTrack(progress: _progress),
+        ],
+      ),
+    );
+  }
+
+  Widget _revTabPill(String key, String label) {
+    final active = _tab == key;
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _tab = key;
+          _progress = 0;
+        });
+        if (_scrollCtrl.hasClients) _scrollCtrl.jumpTo(0);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          gradient: active ? DtGradients.darkHeroButton : null,
+          color: active ? null : DtColors.goldPaleSoft,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: active ? DtColors.goldRadiant : DtColors.goldBorderLight,
+            width: 1,
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.inter(
+            color: active ? DtColors.goldAccentText : DtColors.tickerStart,
+            fontSize: 10.6,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _revArrowBtn(Widget icon, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 30,
+        height: 30,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: DtColors.goldPaleSoft,
+          shape: BoxShape.circle,
+          border: Border.all(color: DtColors.goldRadiant),
+        ),
+        child: icon,
+      ),
+    );
+  }
+
+  Widget _buildReviewCard(_ReviewCardData r, String id) {
+    final isOpen = _expanded.contains(id);
+    return Container(
+      width: 268,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: DtColors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: DtColors.goldBorderLight),
+        boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 10, offset: Offset(0, 3))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var s = 0; s < r.rating; s++)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 1.5),
+                      child: DtSvgIcons.starFilled(size: 12, color: DtColors.goldRadiant),
+                    ),
+                ],
+              ),
+              const SizedBox(width: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                decoration: BoxDecoration(
+                  color: DtColors.goldPaleSoft,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: DtColors.goldBorderLight),
+                ),
+                child: Text(
+                  r.rating.toStringAsFixed(1),
+                  style: GoogleFonts.inter(
+                    color: DtColors.tickerStart,
+                    fontSize: 9.5,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                Text(
-                  'Authentic buyer reviews load truthfully on each product detail page.',
-                  style: GoogleFonts.inter(color: DtColors.midText, fontSize: 11),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: r.badgeBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: r.badgeFg.withAlpha(70)),
+                ),
+                child: Text(
+                  r.badge,
+                  style: GoogleFonts.inter(
+                    color: r.badgeFg,
+                    fontSize: 8.4,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFAF8F4),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: DtColors.softPlatinum),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DtSvgIcons.bag(size: 10, color: DtColors.darkGold),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    r.productPill,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      color: DtColors.darkText,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '"${r.text}"',
+            maxLines: isOpen ? 10 : 3,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              color: DtColors.bodyText,
+              fontSize: 11.4,
+              height: 1.42,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+          if (r.text.length > 105)
+            GestureDetector(
+              onTap: () => setState(() => isOpen ? _expanded.remove(id) : _expanded.add(id)),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  isOpen ? 'Show Less ▲' : '... Read Full ▼',
+                  style: GoogleFonts.inter(
+                    color: DtColors.darkGold,
+                    fontSize: 9.8,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: r.avatarBg,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  r.initials,
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      r.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        color: DtColors.headingInk,
+                        fontSize: 11.8,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      r.location,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(color: DtColors.lightText, fontSize: 9.4),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1199,7 +1872,8 @@ class _ReviewsBannerSection extends StatelessWidget {
   }
 }
 
-/// 10. Dark Luxury Shoppable Video Reels Section (exact `section-reels-luxury`).
+/// 10. Shoppable Video Reels Section — exact LIGHT warm gold radial gradient
+/// (`#FFFDF9 -> #F9F4E9`, `assets/css/home.css:12038`), obsidian-gold CTA, dark 9:14 cards.
 class _ReelsStripSection extends StatelessWidget {
   const _ReelsStripSection({required this.reelProducts, required this.onOpenReel});
   final List<DtProduct> reelProducts;
@@ -1208,50 +1882,94 @@ class _ReelsStripSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.fromLTRB(12, 20, 12, 20),
-      color: DtColors.obsidian,
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.fromLTRB(12, 26, 12, 24),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFFDF9), Color(0xFFF9F4E9)],
+        ),
+        border: Border(
+          top: BorderSide(color: Color(0x268A681F)),
+          bottom: BorderSide(color: Color(0x268A681F)),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.play_arrow_rounded, color: DtColors.goldRadiant, size: 15),
-              const SizedBox(width: 4),
-              Text(
-                'REAL PRODUCT VIDEOS',
-                style: GoogleFonts.inter(
-                  color: DtColors.goldRadiant,
-                  fontSize: 9.8,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.0,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0x1A8A681F),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: const Color(0x59B8860B)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.play_arrow_rounded, color: Color(0xFF7C5C19), size: 13),
+                const SizedBox(width: 4),
+                Text(
+                  'REAL PRODUCT VIDEOS',
+                  style: GoogleFonts.inter(
+                    color: const Color(0xFF7C5C19),
+                    fontSize: 9.2,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.9,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 6),
           Text(
             'Watch Live Draping & Craftsmanship',
             style: GoogleFonts.cinzel(
-              color: DtColors.goldPaleSoft,
-              fontSize: 18,
+              color: DtColors.headingInk,
+              fontSize: 18.5,
               fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             'Experience 100% authentic silk luster, zari shine, and model draping before you buy.',
-            style: GoogleFonts.inter(color: DtColors.navInactive, fontSize: 11.2),
+            style: GoogleFonts.inter(color: DtColors.midText, fontSize: 11.2),
           ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: 170,
-            child: DtGoldButton(
-              label: 'Watch Full Reels',
+          const SizedBox(height: 12),
+          GestureDetector(
+            onTap: () => onOpenReel(0),
+            child: Container(
               height: 36,
-              fontSize: 11,
-              uppercase: false,
-              onPressed: () => onOpenReel(0),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF1B1712), Color(0xFF3A2D15), Color(0xFF8A681F)],
+                  stops: [0.0, 0.55, 1.0],
+                ),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0x8CD4AF37)),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x38181512), blurRadius: 16, offset: Offset(0, 6)),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Watch Full Reels',
+                    style: GoogleFonts.inter(
+                      color: const Color(0xFFFEF3C7),
+                      fontSize: 11.2,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.play_arrow_rounded, color: Color(0xFFFEF3C7), size: 16),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -1260,17 +1978,21 @@ class _ReelsStripSection extends StatelessWidget {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: reelProducts.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
               itemBuilder: (_, i) {
                 final p = reelProducts[i];
                 return InkWell(
                   onTap: () => onOpenReel(i),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                   child: Container(
-                    width: 140,
+                    width: 146,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0x66D4AF37)),
+                      color: const Color(0xFF0F0D0A),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0x52D4AF37)),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x29120F0B), blurRadius: 20, offset: Offset(0, 8)),
+                      ],
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: Stack(
@@ -1289,7 +2011,6 @@ class _ReelsStripSection extends StatelessWidget {
                             ),
                           ),
                         ),
-                        // Top VIDEO pulsing pill
                         Positioned(
                           top: 8,
                           left: 8,
@@ -1447,8 +2168,9 @@ class _WhatsAppConciergeSection extends StatelessWidget {
   }
 }
 
-/// Exact Master Designer Footer (`includes/footer.php`) with 4 perks, brand block,
-/// expandable accordions, Surat showroom contact, and copyright line.
+/// Exact Master Designer Footer (`includes/footer.php` & `assets/css/footer.css`) with
+/// 4-perk ribbon, brand heritage block, trust tags, 4 social icons, expandable accordions
+/// (`Royal Collections`, `B2B & Partner Desk`, `Atelier Concierge`), bottom policy links & pay pills.
 class _MasterFooterSection extends StatelessWidget {
   const _MasterFooterSection({
     required this.categories,
@@ -1461,162 +2183,583 @@ class _MasterFooterSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final phone = (publicContact['phone'] ?? '+91 70463 63528').toString();
-    final address = (publicContact['address'] ?? 'Ring Road Textile Market, Surat, Gujarat 395002').toString();
+    final email = (publicContact['email'] ?? '').toString().trim();
+    final address = (publicContact['address'] ?? 'Ring Road, Surat Textile Market, Surat, Gujarat 395002').toString();
+    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final waPhone = cleanPhone.isNotEmpty ? cleanPhone : AppConfig.officialWhatsApp;
+
     final perks = [
-      ('Direct Surat Loom Pricing', 'Mill manufacturing rates'),
-      ('100% Certified Handlooms', 'Tested gold zari & silk'),
-      ('Pan-India Insured Dispatch', 'All India PIN codes'),
-      ('VIP WhatsApp Concierge', 'Live styling & B2B quotes'),
+      (DtSvgIcons.rupee(size: 15, color: DtColors.goldRadiant), 'Direct Surat Loom Pricing', 'Direct mill manufacturing rates'),
+      (DtSvgIcons.sparkles(size: 15, color: DtColors.goldRadiant), '100% Certified Handlooms', 'Tested gold zari & pure fabrics'),
+      (DtSvgIcons.truck(size: 15, color: DtColors.goldRadiant), 'Pan-India Insured Dispatch', 'Express courier to all pin codes'),
+      (DtSvgIcons.whatsApp(size: 15, color: DtColors.goldRadiant), 'VIP WhatsApp Concierge', 'Live styling advice & custom quotes'),
     ];
 
     return Container(
-      color: DtColors.obsidianDeep,
-      padding: const EdgeInsets.fromLTRB(14, 18, 14, 16),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF1C1814), Color(0xFF14110E), Color(0xFF0E0C0A)],
+        ),
+        border: Border(top: BorderSide(color: DtColors.darkGold, width: 2)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 4-Perk Trust Ribbon
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              for (final p in perks)
-                Container(
-                  width: 162,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1F1A15),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0x40D4AF37)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        p.$1,
-                        style: GoogleFonts.inter(
-                          color: DtColors.goldAccentText,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                        ),
+          // Top Trust USP Ribbon (horizontal smooth strip matching footer.css)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF1F1A15), Color(0xFF15120F)],
+              ),
+              border: Border(bottom: BorderSide(color: Color(0x38D4AF37))),
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  for (var i = 0; i < perks.length; i++)
+                    Container(
+                      width: 210,
+                      margin: EdgeInsets.only(right: i == perks.length - 1 ? 0 : 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0x08FFFFFF),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0x33D4AF37)),
                       ),
-                      Text(
-                        p.$2,
-                        style: GoogleFonts.inter(color: DtColors.navInactive, fontSize: 9.5),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 30,
+                            height: 30,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0x33D4AF37), Color(0x598A681F)],
+                              ),
+                              borderRadius: BorderRadius.circular(7),
+                              border: Border.all(color: DtColors.goldRadiant, width: 1.1),
+                            ),
+                            child: perks[i].$1,
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  perks[i].$2,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    color: DtColors.goldPaleSoft,
+                                    fontSize: 10.6,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  perks[i].$3,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(color: const Color(0xFF94A3B8), fontSize: 9.0),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          // Main Footer Content
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 22, 14, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  "DT BRAND'S",
+                  style: GoogleFonts.cinzel(
+                    color: DtColors.goldRadiant,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.8,
+                  ),
+                ),
+                Text(
+                  'JAI HANUMAN TEX • SURAT',
+                  style: GoogleFonts.inter(
+                    color: DtColors.goldBright,
+                    fontSize: 9.2,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 2.0,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  "Surat's foremost ethnic manufacturing atelier. Weaving timeless royal Banarasi, Kanjivaram, and Paithani handlooms alongside contemporary designer kurti sets and bridal ensembles with authentic tested zari.",
+                  style: GoogleFonts.inter(color: const Color(0xFF94A3B8), fontSize: 11.2, height: 1.5),
+                ),
+                const SizedBox(height: 12),
+                // Trust Badges
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _footerTrustTag(DtSvgIcons.sparkles(size: 11, color: DtColors.goldRadiant), 'Silk Mark Certified'),
+                    _footerTrustTag(DtSvgIcons.shield(size: 11, color: DtColors.goldRadiant), 'Surat Mill Direct'),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                // 4 Social Icon Buttons (WA, IG, FB, YT)
+                Row(
+                  children: [
+                    _socialBtn(
+                      label: 'WA',
+                      icon: DtSvgIcons.whatsApp(size: 15, color: DtColors.goldPaleSoft),
+                      onTap: () => DtNativeBridge.openWhatsAppConcierge(
+                        phoneDigits: waPhone,
+                        message: "Hello DT Brand's, I would like to browse your collections.",
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _socialBtn(
+                      label: 'IG',
+                      icon: const Icon(Icons.camera_alt_outlined, size: 15, color: DtColors.goldPaleSoft),
+                      onTap: () => DtNativeBridge.openExternalUrl('https://instagram.com'),
+                    ),
+                    const SizedBox(width: 8),
+                    _socialBtn(
+                      label: 'FB',
+                      icon: const Icon(Icons.facebook_rounded, size: 16, color: DtColors.goldPaleSoft),
+                      onTap: () => DtNativeBridge.openExternalUrl('https://facebook.com'),
+                    ),
+                    const SizedBox(width: 8),
+                    _socialBtn(
+                      label: 'YT',
+                      icon: const Icon(Icons.play_circle_outline_rounded, size: 16, color: DtColors.goldPaleSoft),
+                      onTap: () => DtNativeBridge.openExternalUrl('https://youtube.com'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                // Expandable Accordions matching includes/footer.php
+                Theme(
+                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                  child: Column(
+                    children: [
+                      _footerAccordion(
+                        title: 'Royal Collections',
+                        children: [
+                          for (final c in categories.take(7))
+                            _footerAccLink(
+                              c.name,
+                              trailingCount: c.productsCount > 0 ? c.productsCount : null,
+                              onTap: () => context.push('/shop?category=${Uri.encodeComponent(c.name)}'),
+                            ),
+                          _footerAccLink(
+                            'Browse All 2026 Collections',
+                            isGold: true,
+                            onTap: () => context.push('/shop'),
+                          ),
+                        ],
+                      ),
+                      _footerAccordion(
+                        title: 'B2B & Partner Desk',
+                        children: [
+                          for (final link in const [
+                            ('Wholesale B2B Catalog', '/wholesale'),
+                            ('Zero-Investment Reseller Hub', '/reseller'),
+                            ('Boutique & Retailer Portal', '/retailer'),
+                            ('Bale Lot Volume Slab Rates', '/wholesale'),
+                            ('Partner Account Login', '/account'),
+                            ('Live Order & Dispatch Tracking', '/track'),
+                            ('GST Billing & Transport Logistics', '/shipping'),
+                          ])
+                            _footerAccLink(link.$1, onTap: () => context.push(link.$2)),
+                          _footerAccLink(
+                            'Request Mill Dealership',
+                            isGold: true,
+                            onTap: () => DtNativeBridge.openWhatsAppConcierge(
+                              phoneDigits: waPhone,
+                              message: 'Hello DT Brand Team, I want to register as a wholesale buyer.',
+                            ),
+                          ),
+                        ],
+                      ),
+                      _footerAccordion(
+                        title: 'Atelier Concierge',
+                        children: [
+                          _footerContactCard(
+                            icon: const Icon(Icons.location_on_outlined, color: DtColors.goldRadiant, size: 16),
+                            label: 'Manufacturing Atelier',
+                            value: address,
+                            onTap: () => DtNativeBridge.openExternalUrl(
+                              'https://maps.google.com/?q=Surat+Textile+Market+Ring+Road+Surat+Gujarat',
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          _footerContactCard(
+                            icon: const Icon(Icons.call_outlined, color: DtColors.goldRadiant, size: 16),
+                            label: 'Helpline Desk',
+                            value: phone,
+                            trailingBadge: 'Call Now',
+                            onTap: () => DtNativeBridge.openExternalUrl('tel:+$waPhone'),
+                          ),
+                          if (email.isNotEmpty && !email.toLowerCase().contains('yourdomain.com')) ...[
+                            const SizedBox(height: 8),
+                            _footerContactCard(
+                              icon: const Icon(Icons.mail_outline_rounded, color: DtColors.goldRadiant, size: 16),
+                              label: 'Official Email',
+                              value: email,
+                              onTap: () => DtNativeBridge.openExternalUrl('mailto:$email'),
+                            ),
+                          ],
+                          const SizedBox(height: 10),
+                          DtEmeraldButton(
+                            label: 'Chat with Master Stylist • LIVE',
+                            onPressed: () => DtNativeBridge.openWhatsAppConcierge(
+                              phoneDigits: waPhone,
+                              message: 'Hello DT Brand Stylist, I need assistance with catalog products.',
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Text(
-            "DT BRAND'S",
-            style: GoogleFonts.cinzel(
-              color: DtColors.goldRadiant,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 2.0,
-            ),
-          ),
-          Text(
-            'JAI HANUMAN TEX • SURAT',
-            style: GoogleFonts.inter(
-              color: DtColors.goldAccentText,
-              fontSize: 9.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 2.2,
-            ),
-          ),
-          const SizedBox(height: 12),
-          // Expandable Accordion: Collections
-          Theme(
-            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-            child: Column(
-              children: [
-                ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  iconColor: DtColors.goldRadiant,
-                  collapsedIconColor: DtColors.navInactive,
-                  title: Text(
-                    'Collections',
-                    style: GoogleFonts.cinzel(color: DtColors.goldPaleSoft, fontWeight: FontWeight.w700, fontSize: 13),
-                  ),
-                  children: [
-                    for (final c in categories)
-                      ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(c.name, style: GoogleFonts.inter(color: DtColors.navInactive, fontSize: 12)),
-                        onTap: () => context.push('/shop?category=${Uri.encodeComponent(c.name)}'),
-                      ),
-                    ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text('View All Catalog →', style: GoogleFonts.inter(color: DtColors.goldAccentText, fontSize: 12, fontWeight: FontWeight.w700)),
-                      onTap: () => context.push('/shop'),
-                    ),
-                  ],
+                const SizedBox(height: 10),
+                const Divider(color: Color(0x33D4AF37)),
+                const SizedBox(height: 8),
+                Text(
+                  "© ${DateTime.now().year} DT Brand's • Jai Hanuman Tex. All rights reserved. Direct Surat Handloom Manufacturer.",
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(color: DtColors.navInactive, fontSize: 10),
                 ),
-                ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  iconColor: DtColors.goldRadiant,
-                  collapsedIconColor: DtColors.navInactive,
-                  title: Text(
-                    'B2B & Partners',
-                    style: GoogleFonts.cinzel(color: DtColors.goldPaleSoft, fontWeight: FontWeight.w700, fontSize: 13),
-                  ),
+                const SizedBox(height: 8),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
                   children: [
-                    for (final link in [
-                      ('Wholesale Hub', '/wholesale'),
-                      ('Reseller Portal', '/reseller'),
-                      ('Retailer Portal', '/retailer'),
-                      ('My Account & Orders', '/account'),
-                      ('Track Order', '/track'),
-                      ('Shipping Policy', '/shipping'),
+                    for (final item in const [
                       ('Privacy Policy', '/privacy'),
-                      ('Terms of Supply', '/terms'),
+                      ('Terms of Wholesale', '/terms'),
+                      ('Track Order', '/track'),
+                      ('Shipping & Logistics', '/shipping'),
+                      ('Contact Atelier', '/contact'),
                     ])
-                      ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(link.$1, style: GoogleFonts.inter(color: DtColors.navInactive, fontSize: 12)),
-                        onTap: () => context.push(link.$2),
-                      ),
-                  ],
-                ),
-                ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  iconColor: DtColors.goldRadiant,
-                  collapsedIconColor: DtColors.navInactive,
-                  title: Text(
-                    'Surat Showroom & Contact',
-                    style: GoogleFonts.cinzel(color: DtColors.goldPaleSoft, fontWeight: FontWeight.w700, fontSize: 13),
-                  ),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
+                      GestureDetector(
+                        onTap: () => context.push(item.$2),
                         child: Text(
-                          '$address\nHotline: $phone',
-                          style: GoogleFonts.inter(color: DtColors.navInactive, fontSize: 12, height: 1.5),
+                          item.$1,
+                          style: GoogleFonts.inter(
+                            color: DtColors.goldAccentText,
+                            fontSize: 9.8,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _payPill(DtSvgIcons.shield(size: 11, color: DtColors.goldRadiant), '256-bit SSL'),
+                    _payPill(DtSvgIcons.bolt(size: 11, color: DtColors.goldRadiant), 'UPI'),
+                    _payPill(DtSvgIcons.card(size: 11, color: DtColors.goldRadiant), 'Cards'),
+                    _payPill(DtSvgIcons.boxPackage(size: 11, color: DtColors.goldRadiant), 'NetBanking'),
                   ],
                 ),
               ],
             ),
           ),
-          const Divider(color: Color(0x33D4AF37)),
+        ],
+      ),
+    );
+  }
+
+  Widget _footerTrustTag(Widget icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0x0FFFFFFF),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(0x59D4AF37)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          icon,
+          const SizedBox(width: 5),
           Text(
-            "© ${DateTime.now().year} DT Brand's • Jai Hanuman Tex. All rights reserved. Direct Surat Handloom Manufacturer.",
-            textAlign: TextAlign.center,
-            style: GoogleFonts.inter(color: DtColors.navInactive, fontSize: 10),
+            label,
+            style: GoogleFonts.inter(
+              color: DtColors.goldPaleSoft,
+              fontSize: 9.8,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _socialBtn({required String label, required Widget icon, required VoidCallback onTap}) {
+    return Semantics(
+      label: label,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: const Color(0x0FFFFFFF),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0x4DD4AF37)),
+          ),
+          child: icon,
+        ),
+      ),
+    );
+  }
+
+  Widget _footerAccordion({required String title, required List<Widget> children}) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: const Color(0x08FFFFFF),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0x2BD4AF37)),
+      ),
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        iconColor: DtColors.goldRadiant,
+        collapsedIconColor: DtColors.goldRadiant,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: GoogleFonts.cinzel(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 13.2,
+              ),
+            ),
+            Container(
+              width: 26,
+              height: 2,
+              margin: const EdgeInsets.only(top: 4),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [DtColors.goldRadiant, DtColors.darkGold]),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ],
+        ),
+        children: children,
+      ),
+    );
+  }
+
+  Widget _footerAccLink(
+    String label, {
+    int? trailingCount,
+    bool isGold = false,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6.5),
+        child: Row(
+          children: [
+            Container(
+              width: 5,
+              height: 5,
+              margin: const EdgeInsets.only(right: 8),
+              decoration: BoxDecoration(
+                color: isGold ? DtColors.goldRadiant : const Color(0xFF94A3B8),
+                shape: BoxShape.circle,
+              ),
+            ),
+            Expanded(
+              child: Text(
+                label,
+                style: GoogleFonts.inter(
+                  color: isGold ? DtColors.goldAccentText : const Color(0xFFCBD5E1),
+                  fontSize: 11.8,
+                  fontWeight: isGold ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+            if (trailingCount != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: const Color(0x26D4AF37),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '$trailingCount',
+                  style: GoogleFonts.inter(color: DtColors.goldAccentText, fontSize: 9.5, fontWeight: FontWeight.w800),
+                ),
+              )
+            else
+              DtSvgIcons.chevronRight(size: 11, color: isGold ? DtColors.goldRadiant : const Color(0xFF94A3B8)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _footerContactCard({
+    required Widget icon,
+    required String label,
+    required String value,
+    String? trailingBadge,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: const Color(0x0AFFFFFF),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0x33D4AF37)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0x24D4AF37),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: icon,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: GoogleFonts.inter(color: Colors.white, fontSize: 10.6, fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    value,
+                    style: GoogleFonts.inter(
+                      color: trailingBadge != null ? DtColors.goldAccentText : const Color(0xFF94A3B8),
+                      fontSize: 10.6,
+                      fontWeight: trailingBadge != null ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (trailingBadge != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: DtColors.goldRadiant,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  trailingBadge,
+                  style: GoogleFonts.inter(
+                    color: DtColors.obsidianDeep,
+                    fontSize: 8.8,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              )
+            else
+              DtSvgIcons.chevronRight(size: 12, color: const Color(0xFF94A3B8)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _payPill(Widget icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0x0DFFFFFF),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(0x38D4AF37)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          icon,
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: GoogleFonts.inter(color: DtColors.goldPaleSoft, fontSize: 9.2, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GoldProgressTrack extends StatelessWidget {
+  const _GoldProgressTrack({required this.progress});
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final w = constraints.maxWidth;
+        final thumbW = (w * 0.24).clamp(32.0, 72.0);
+        final left = (w - thumbW) * progress.clamp(0.0, 1.0);
+        return Container(
+          height: 3.5,
+          decoration: BoxDecoration(
+            color: const Color(0x268A681F),
+            borderRadius: BorderRadius.circular(3),
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                left: left,
+                top: 0,
+                bottom: 0,
+                child: Container(
+                  width: thumbW,
+                  decoration: BoxDecoration(
+                    color: DtColors.darkGold,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

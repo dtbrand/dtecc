@@ -349,39 +349,53 @@ class _CenterHeroReelsBubble extends StatelessWidget {
                 height: 52,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: DtGradients.goldButton,
-                  border: Border.all(color: DtColors.obsidianDeep, width: 2.5),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFFF5D77F), Color(0xFFD4AF37), Color(0xFF8A681F)],
+                    stops: [0.0, 0.4, 1.0],
+                  ),
+                  border: Border.all(color: const Color(0xFF181512), width: 3.5),
                   boxShadow: const [
-                    BoxShadow(color: Color(0x8CD4AF37), blurRadius: 16, offset: Offset(0, 4)),
+                    BoxShadow(color: Color(0x8CD4AF37), blurRadius: 24, offset: Offset(0, 8)),
+                    BoxShadow(color: Color(0x66000000), blurRadius: 8, offset: Offset(0, 2)),
                   ],
                 ),
                 child: Center(
-                  child: DtSvgIcons.reelsClapper(size: 24, color: DtColors.obsidianDeep),
+                  child: DtSvgIcons.reelsClapper(size: 24, color: Colors.white),
                 ),
               ),
               Positioned(
                 top: -6,
-                right: -6,
+                right: -14,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 2.5),
                   decoration: BoxDecoration(
-                    color: DtColors.crimson,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white, width: 1),
-                    boxShadow: const [BoxShadow(color: Color(0x80DC2626), blurRadius: 8)],
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFFEF4444), Color(0xFFDC2626), Color(0xFF991B1B)],
+                      stops: [0.0, 0.55, 1.0],
+                    ),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: const Color(0xFF181512), width: 1.5),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x8CDC2626), blurRadius: 8, offset: Offset(0, 2)),
+                    ],
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       DtSvgIcons.flame(size: 8, color: Colors.white),
-                      const SizedBox(width: 2),
+                      const SizedBox(width: 2.5),
                       Text(
                         'HOT',
                         style: GoogleFonts.inter(
                           color: Colors.white,
-                          fontSize: 7.5,
+                          fontSize: 7.2,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 0.3,
+                          height: 1.0,
+                          letterSpacing: 0.4,
                         ),
                       ),
                     ],

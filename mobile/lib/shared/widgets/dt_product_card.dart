@@ -23,6 +23,7 @@ class DtProductCard extends StatelessWidget {
     this.actionLabel,
     this.topAiBadge,
     this.width,
+    this.compact = false,
   });
 
   final DtProduct product;
@@ -34,6 +35,7 @@ class DtProductCard extends StatelessWidget {
   final String? actionLabel;
   final String? topAiBadge;
   final double? width;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -47,13 +49,13 @@ class DtProductCard extends StatelessWidget {
       width: width,
       child: Material(
         color: DtColors.white,
-        borderRadius: BorderRadius.circular(DtRadii.lg),
+        borderRadius: BorderRadius.circular(compact ? 12 : DtRadii.lg),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(DtRadii.lg),
+              borderRadius: BorderRadius.circular(compact ? 12 : DtRadii.lg),
               border: Border.all(color: DtColors.softPlatinum, width: 1),
               boxShadow: const [
                 BoxShadow(color: Color(0x0D000000), blurRadius: 8, offset: Offset(0, 2)),
@@ -64,7 +66,7 @@ class DtProductCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 AspectRatio(
-                  aspectRatio: 3 / 4,
+                  aspectRatio: compact ? 1 / 1.15 : 3 / 4,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -98,15 +100,18 @@ class DtProductCard extends StatelessWidget {
                       // Top-left authentic badge (.card-badge / .rec-badge-ai)
                       if ((topAiBadge ?? product.badge).isNotEmpty)
                         Positioned(
-                          top: 8,
-                          left: 8,
+                          top: compact ? 6 : 8,
+                          left: compact ? 6 : 8,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: compact ? 6 : 7,
+                              vertical: compact ? 2 : 3,
+                            ),
                             decoration: BoxDecoration(
                               gradient: topAiBadge != null
                                   ? const LinearGradient(colors: [Color(0xFF181512), Color(0xFF3A3126)])
                                   : const LinearGradient(colors: [Color(0xFF8A681F), Color(0xFFB8860B)]),
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: BorderRadius.circular(compact ? 5 : 6),
                               border: Border.all(color: const Color(0x66FDE68A)),
                             ),
                             child: Text(
@@ -114,7 +119,7 @@ class DtProductCard extends StatelessWidget {
                               maxLines: 1,
                               style: GoogleFonts.inter(
                                 color: topAiBadge != null ? DtColors.goldAccentText : Colors.white,
-                                fontSize: 8.5,
+                                fontSize: compact ? 7.8 : 8.5,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 0.3,
                               ),
@@ -123,13 +128,13 @@ class DtProductCard extends StatelessWidget {
                         ),
                       // Top-right wishlist heart
                       Positioned(
-                        top: 8,
-                        right: 8,
+                        top: compact ? 6 : 8,
+                        right: compact ? 6 : 8,
                         child: GestureDetector(
                           onTap: onToggleWishlist,
                           child: Container(
-                            width: 30,
-                            height: 30,
+                            width: compact ? 28 : 30,
+                            height: compact ? 28 : 30,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: const Color(0xE6FFFFFF),
@@ -137,64 +142,71 @@ class DtProductCard extends StatelessWidget {
                               border: Border.all(color: DtColors.goldBorderLight),
                             ),
                             child: DtSvgIcons.heart(
-                              size: 15,
+                              size: compact ? 13 : 15,
                               color: isWishlisted ? DtColors.crimson : DtColors.obsidian,
                               filled: isWishlisted,
                             ),
                           ),
                         ),
                       ),
-                      // Quick view button (accessible on touch)
-                      Positioned(
-                        top: 44,
-                        right: 8,
-                        child: GestureDetector(
-                          onTap: onQuickView,
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: const Color(0xE6FFFFFF),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: DtColors.goldBorderLight),
+                      // Quick view button (hidden on compact mobile deal card per home.css:4913)
+                      if (!compact)
+                        Positioned(
+                          top: 44,
+                          right: 8,
+                          child: GestureDetector(
+                            onTap: onQuickView,
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: const Color(0xE6FFFFFF),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: DtColors.goldBorderLight),
+                              ),
+                              child: DtSvgIcons.eye(size: 14, color: DtColors.obsidian),
                             ),
-                            child: DtSvgIcons.eye(size: 14, color: DtColors.obsidian),
                           ),
                         ),
-                      ),
                       // Wave 45 frosted bottom-left price pill
                       Positioned(
-                        left: 8,
-                        bottom: 8,
+                        left: compact ? 6 : 8,
+                        bottom: compact ? 6 : 8,
                         child: DtFrostedPricePill(
                           price: product.price,
                           oldPrice: showMrp ? product.oldPrice : null,
                           tradeOnly: product.isFullSet && !product.isPurchasable,
+                          compact: compact,
                         ),
                       ),
                       // Wave 241 frosted bottom-right rating pill (only when truthful rating exists)
                       if (product.rating != null && product.rating! > 0)
                         Positioned(
-                          right: 8,
-                          bottom: 8,
+                          right: compact ? 6 : 8,
+                          bottom: compact ? 6 : 8,
                           child: DtFrostedRatingPill(rating: product.rating!),
                         ),
                     ],
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 7, 8, 8),
+                  padding: compact
+                      ? const EdgeInsets.fromLTRB(8, 7, 8, 8)
+                      : const EdgeInsets.fromLTRB(8, 7, 8, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (product.discountPercent > 0 || saveAmount > 0)
                         Container(
                           margin: const EdgeInsets.only(bottom: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compact ? 6 : 7,
+                            vertical: compact ? 2.5 : 3,
+                          ),
                           decoration: BoxDecoration(
                             gradient: DtGradients.saveBanner,
-                            borderRadius: BorderRadius.circular(7),
+                            borderRadius: BorderRadius.circular(compact ? 6 : 7),
                             border: Border.all(color: const Color(0x5C10B981)),
                           ),
                           child: Row(
@@ -205,9 +217,9 @@ class DtProductCard extends StatelessWidget {
                                   'SAVE ${product.discountPercent}%',
                                   style: GoogleFonts.inter(
                                     color: DtColors.saveBannerPct,
-                                    fontSize: 9.8,
+                                    fontSize: compact ? 8.8 : 9.8,
                                     fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.3,
+                                    letterSpacing: 0.2,
                                   ),
                                 ),
                               if (saveAmount > 0)
@@ -219,13 +231,13 @@ class DtProductCard extends StatelessWidget {
                                         'Save ',
                                         style: GoogleFonts.inter(
                                           color: DtColors.saveBannerAmt,
-                                          fontSize: 9.8,
+                                          fontSize: compact ? 8.8 : 9.8,
                                           fontWeight: FontWeight.w800,
                                         ),
                                       ),
                                       DtRupeePrice(
                                         amount: saveAmount,
-                                        fontSize: 9.8,
+                                        fontSize: compact ? 8.8 : 9.8,
                                         color: DtColors.saveBannerAmt,
                                       ),
                                     ],
@@ -240,9 +252,9 @@ class DtProductCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           color: DtColors.darkText,
-                          fontSize: 12,
+                          fontSize: compact ? 11.2 : 12,
                           fontWeight: FontWeight.w700,
-                          height: 1.25,
+                          height: 1.22,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -254,24 +266,24 @@ class DtProductCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           color: DtColors.lightText,
-                          fontSize: 10.2,
+                          fontSize: compact ? 9.4 : 10.2,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
                       if (onAddToBag != null && product.isPurchasable && product.inStock) ...[
-                        const SizedBox(height: 6),
+                        SizedBox(height: compact ? 5 : 6),
                         Material(
                           color: Colors.transparent,
                           child: InkWell(
                             onTap: onAddToBag,
-                            borderRadius: BorderRadius.circular(9),
+                            borderRadius: BorderRadius.circular(compact ? 8 : 9),
                             child: Ink(
-                              height: 32,
+                              height: compact ? 30 : 32,
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
                                   colors: [Color(0xFF8A681F), Color(0xFFB8860B), Color(0xFF715214)],
                                 ),
-                                borderRadius: BorderRadius.circular(9),
+                                borderRadius: BorderRadius.circular(compact ? 8 : 9),
                                 border: Border.all(color: const Color(0x59FDE68A)),
                                 boxShadow: const [
                                   BoxShadow(color: Color(0x408A681F), blurRadius: 8, offset: Offset(0, 3)),
@@ -280,18 +292,18 @@ class DtProductCard extends StatelessWidget {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  DtSvgIcons.bag(size: 12, color: Colors.white),
-                                  const SizedBox(width: 5),
+                                  DtSvgIcons.bag(size: compact ? 11 : 12, color: Colors.white),
+                                  const SizedBox(width: 4),
                                   Text(
                                     actionLabel ?? 'Add to Bag',
                                     style: GoogleFonts.inter(
                                       color: Colors.white,
-                                      fontSize: 10.8,
+                                      fontSize: compact ? 10.2 : 10.8,
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: 0.2,
                                     ),
                                   ),
-                                  const SizedBox(width: 3),
+                                  const SizedBox(width: 2),
                                   DtSvgIcons.chevronRight(size: 10, color: Colors.white),
                                 ],
                               ),

@@ -118,3 +118,13 @@ final dtWishlistCountProvider = StateProvider<int>((ref) => 0);
 final dtCartCountProvider = StateProvider<int>((ref) => 0);
 final dtWishlistIdsProvider = StateProvider<Set<int>>((ref) => const {});
 final dtCompareIdsProvider = StateProvider<List<int>>((ref) => const []);
+
+/// Live approved storefront reviews from /api/reviews.php?status=approved.
+final dtApprovedReviewsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final repo = ref.watch(dtCatalogRepoProvider);
+  try {
+    return await repo.fetchApprovedReviews(limit: 20);
+  } catch (_) {
+    return const [];
+  }
+});

@@ -82,6 +82,17 @@ class DtCatalogRepository {
       trending: parsed.trending,
     );
   }
+
+  Future<List<Map<String, dynamic>>> fetchApprovedReviews({int limit = 20}) async {
+    final res = await _client.getJson(
+      '/api/reviews.php',
+      query: {'status': 'approved', 'limit': limit},
+    );
+    final raw = res['reviews'];
+    return raw is List
+        ? raw.whereType<Map<String, dynamic>>().toList()
+        : const [];
+  }
 }
 
 class DtAuthRepository {

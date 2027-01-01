@@ -35,6 +35,16 @@ class DtNativeBridge {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  static Future<bool> openExternalUrl(String rawUrl) async {
+    final parsed = Uri.tryParse(rawUrl.trim());
+    if (parsed == null) return false;
+    final scheme = parsed.scheme.toLowerCase();
+    if (scheme != 'https' && scheme != 'http' && scheme != 'tel' && scheme != 'mailto') {
+      return false;
+    }
+    return launchUrl(parsed, mode: LaunchMode.externalApplication);
+  }
+
   static Future<void> shareProductText(String text, {String? subject}) async {
     await Share.share(text, subject: subject);
   }

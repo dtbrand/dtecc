@@ -372,11 +372,13 @@ class DtFrostedPricePill extends StatelessWidget {
     required this.price,
     this.oldPrice,
     this.tradeOnly = false,
+    this.compact = false,
   });
 
   final num price;
   final num? oldPrice;
   final bool tradeOnly;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -385,7 +387,10 @@ class DtFrostedPricePill extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 8 : 10,
+            vertical: compact ? 3 : 4,
+          ),
           decoration: BoxDecoration(
             color: DtColors.pricePillBg,
             borderRadius: BorderRadius.circular(DtRadii.pill),
@@ -403,7 +408,7 @@ class DtFrostedPricePill extends StatelessWidget {
                   'Trade Only',
                   style: GoogleFonts.inter(
                     color: DtColors.goldTickerHighlight,
-                    fontSize: 11,
+                    fontSize: compact ? 9.5 : 11,
                     fontWeight: FontWeight.w800,
                   ),
                 )
@@ -412,12 +417,16 @@ class DtFrostedPricePill extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    DtRupeePrice(amount: price, fontSize: 13.5, color: Colors.white),
+                    DtRupeePrice(
+                      amount: price,
+                      fontSize: compact ? 11.8 : 13.5,
+                      color: Colors.white,
+                    ),
                     if (oldPrice != null && oldPrice! > price) ...[
-                      const SizedBox(width: 5),
+                      SizedBox(width: compact ? 4 : 5),
                       DtRupeePrice(
                         amount: oldPrice!,
-                        fontSize: 10,
+                        fontSize: compact ? 9.0 : 10,
                         color: const Color(0xB8FFFFFF),
                         fontWeight: FontWeight.w600,
                         strikeThrough: true,
