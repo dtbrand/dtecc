@@ -516,7 +516,7 @@ await test('perf (W240): single-pass asset pins, cached storefront prep, HMAC/se
     const cSrc = fs.readFileSync('cloudflare/lib/routes/customizer.js', 'utf8');
 
     assert.ok(wSrc.includes('STOREFRONT_ASSET_PIN_RE') && wSrc.includes('STOREFRONT_ASSET_PINS'), 'single-pass asset pin table present');
-    for (const pin of ['spd20', 'v4k', 'pdp31', 'upi17', 'lc41', 'crm48', 'dh3', 'hdr5', 'ex3']) {
+    for (const pin of ['spd20', 'v4k', 'pdp31', 'upi17', 'lc41', 'crm49', 'dh3', 'hdr5', 'ex3']) {
         assert.ok(wSrc.includes(`?v=${pin}`), `asset pin ?v=${pin} preserved`);
     }
     assert.ok(wSrc.includes('_sfPrepCache') && wSrc.includes('SF_SLOT_RE') && wSrc.includes('__DT_SF_HEAD_INJECT__'), 'cached template + single-pass slot expansion wired');
@@ -575,6 +575,22 @@ await test('perf (W240): single-pass asset pins, cached storefront prep, HMAC/se
     } finally {
         console.log = origLog;
     }
+});
+
+// 19. Wave 241: Myntra-style frosted floating rating pill on product card photos (zero misalignment & badge overlap guard)
+await test('ui (W241): Myntra-style rating pill floats bottom-left on photo, lifts badge cleanly & hides inline body row', () => {
+    const fCss = fs.readFileSync('assets/css/footer.css', 'utf8');
+    const sJs = fs.readFileSync('assets/js/shop.js', 'utf8');
+    const hJs = fs.readFileSync('assets/js/home.js', 'utf8');
+    const wSrc = fs.readFileSync('cloudflare/worker.js', 'utf8');
+
+    assert.ok(fCss.includes('.dt-myntra-rating'), 'Myntra rating pill CSS defined in shared footer.css');
+    assert.ok(fCss.includes('#03a685') && fCss.includes('#e89e1a') && fCss.includes('#e11d48'), 'Myntra teal/amber/red star tiers defined');
+    assert.ok(fCss.includes('.card-image-wrap.has-myntra-rating .card-badge'), 'badge lifts above rating pill without overlap');
+    assert.ok(fCss.includes('.products-grid .card-body .card-rating-badge'), 'legacy inline body rating row hidden for baseline alignment');
+    assert.ok(sJs.includes('dt-myntra-rating') && sJs.includes('has-myntra-rating') && !sJs.includes('<div class="card-meta-tag-row">'), 'shop.js renders Myntra pill inside .card-image-wrap (both sync & new cards)');
+    assert.ok(hJs.includes('dt-myntra-rating') && hJs.includes('has-myntra-rating'), 'home.js renders Myntra pill inside .card-image-wrap');
+    assert.ok(wSrc.includes('footer.css?v=crm49') && wSrc.includes('shop.js?v=shop23') && wSrc.includes('home.js?v=quick36'), 'cache-bust pins bumped');
 });
 
 console.log(`ALL WAVE 215 MASTER CHECKLIST TESTS PASS (${passed}/${passed})`);

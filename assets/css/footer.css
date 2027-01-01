@@ -4252,6 +4252,94 @@ body.sort-open #dtBackToTopBtn {
     display: none !important;
 }
 
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 241: MYNTRA-STYLE FROSTED RATING PILL ON PRODUCT CARD PHOTO
+   Bottom-left of .card-image-wrap; lifts .card-badge cleanly above it
+   when a rating exists so cards with 0 reviews stay perfectly aligned.
+═════════════════════════════════════════════════════════════════════ */
+.dt-myntra-rating {
+    position: absolute !important;
+    bottom: 8px !important;
+    left: 8px !important;
+    z-index: 5 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+    padding: 3px 6.5px !important;
+    border-radius: 3px !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+    backdrop-filter: blur(6px) !important;
+    border: 1px solid rgba(40, 44, 63, 0.1) !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14) !important;
+    font-family: var(--font-sans, 'Inter', sans-serif) !important;
+    font-size: 0.66rem !important;
+    font-weight: 800 !important;
+    line-height: 1 !important;
+    color: #282c3f !important;
+    letter-spacing: -0.01em !important;
+    white-space: nowrap !important;
+    pointer-events: none !important;
+    font-variant-numeric: tabular-nums !important;
+}
+.dt-myntra-rating .dt-mr-star {
+    width: 9.5px !important;
+    height: 9.5px !important;
+    fill: #03a685 !important;
+    stroke: none !important;
+    flex-shrink: 0 !important;
+    display: block !important;
+}
+.dt-myntra-rating.is-mid .dt-mr-star {
+    fill: #e89e1a !important;
+}
+.dt-myntra-rating.is-low .dt-mr-star {
+    fill: #e11d48 !important;
+}
+.dt-myntra-rating .dt-mr-sep {
+    color: rgba(40, 44, 63, 0.28) !important;
+    font-weight: 400 !important;
+    font-size: 0.6rem !important;
+    line-height: 1 !important;
+    margin: 0 1px !important;
+}
+.dt-myntra-rating .dt-mr-cnt {
+    color: #3e4152 !important;
+    font-weight: 700 !important;
+}
+.card-image-wrap.has-myntra-rating .card-badge,
+.card-image-wrap:has(.dt-myntra-rating) .card-badge {
+    bottom: 31px !important;
+    top: auto !important;
+}
+.products-grid .card-body .card-rating-badge,
+.products-grid .card-body .card-meta-tag-row:has(.card-rating-badge) {
+    display: none !important;
+}
+@media (max-width: 767px) {
+    .dt-myntra-rating {
+        bottom: 6px !important;
+        left: 6px !important;
+        padding: 2.5px 5.5px !important;
+        gap: 2.5px !important;
+        font-size: 0.58rem !important;
+        border-radius: 3px !important;
+    }
+    .dt-myntra-rating .dt-mr-star {
+        width: 8.5px !important;
+        height: 8.5px !important;
+    }
+    .dt-myntra-rating .dt-mr-sep {
+        font-size: 0.54rem !important;
+        margin: 0 0.5px !important;
+    }
+    .card-image-wrap.has-myntra-rating .card-badge,
+    .card-image-wrap:has(.dt-myntra-rating) .card-badge {
+        bottom: 26px !important;
+        top: auto !important;
+    }
+}
+
 /* All crossed / strikethrough discount MRP prices in crisp styled RED */
 .card-old-price,
 .cd-item-old,

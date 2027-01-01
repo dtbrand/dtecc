@@ -2801,6 +2801,34 @@
                     } else if (offRib) {
                         offRib.style.display = 'none';
                     }
+                    var hrVal = Number(prod.rating || 0);
+                    var hrCnt = Number(prod.reviews_count || 0);
+                    var oldHmr = imgWrapEl.querySelector('.dt-myntra-rating');
+                    if (hrVal > 0 && hrCnt > 0) {
+                        var hrCls = hrVal >= 4 ? 'is-good' : hrVal >= 3 ? 'is-mid' : 'is-low';
+                        var hrCntTxt = hrCnt >= 1000 ? (hrCnt / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(hrCnt);
+                        if (!oldHmr) {
+                            oldHmr = document.createElement('span');
+                            imgWrapEl.appendChild(oldHmr);
+                        }
+                        oldHmr.className = 'dt-myntra-rating ' + hrCls;
+                        oldHmr.setAttribute('aria-label', hrVal.toFixed(1) + ' stars from ' + hrCnt + (hrCnt === 1 ? ' review' : ' reviews'));
+                        oldHmr.innerHTML =
+                            '<span class="dt-mr-val">' +
+                            hrVal.toFixed(1) +
+                            '</span><svg class="dt-mr-star" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span class="dt-mr-sep" aria-hidden="true">|</span><span class="dt-mr-cnt">' +
+                            escHomeAttr(hrCntTxt) +
+                            '</span>';
+                        imgWrapEl.classList.add('has-myntra-rating');
+                    } else {
+                        if (oldHmr) oldHmr.remove();
+                        imgWrapEl.classList.remove('has-myntra-rating');
+                    }
+                }
+                var hBodyEl = card.querySelector('.card-body');
+                if (hBodyEl) {
+                    var hOldRate = hBodyEl.querySelector('.card-rating-badge');
+                    if (hOldRate) hOldRate.remove();
                 }
                 var discEl = card.querySelector('.card-price-discount');
                 if (discEl) discEl.style.display = 'none';
@@ -2845,8 +2873,29 @@
                         ? 'In Stock'
                         : 'Pre-Order';
                 art.dataset.discount = String(disc);
+                var _hrV = Number(prod.rating || 0);
+                var _hrC = Number(prod.reviews_count || 0);
+                var _hrCls = _hrV >= 4 ? 'is-good' : _hrV >= 3 ? 'is-mid' : 'is-low';
+                var _hrCT = _hrC >= 1000 ? (_hrC / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(_hrC);
+                var _hMyntra =
+                    _hrV > 0 && _hrC > 0
+                        ? '<span class="dt-myntra-rating ' +
+                          _hrCls +
+                          '" aria-label="' +
+                          _hrV.toFixed(1) +
+                          ' stars from ' +
+                          _hrC +
+                          (_hrC === 1 ? ' review' : ' reviews') +
+                          '"><span class="dt-mr-val">' +
+                          _hrV.toFixed(1) +
+                          '</span><svg class="dt-mr-star" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span class="dt-mr-sep" aria-hidden="true">|</span><span class="dt-mr-cnt">' +
+                          escHomeAttr(_hrCT) +
+                          '</span></span>'
+                        : '';
                 art.innerHTML =
-                    '<div class="card-image-wrap">' +
+                    '<div class="card-image-wrap' +
+                    (_hMyntra ? ' has-myntra-rating' : '') +
+                    '">' +
                     (disc > 0 ? '<span class="dt-card-off-ribbon">' + disc + '% OFF</span>' : '') +
                     '<a href="/product.php?id=' +
                     escHomeAttr(pid) +
@@ -2881,7 +2930,9 @@
                     '" aria-label="Share" onclick="event.stopPropagation();event.preventDefault();if(typeof window.shareProductCard===\'function\'){window.shareProductCard(' +
                     Number(pid) +
                     ');}">' +
-                    '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button></div>' +
+                    '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>' +
+                    _hMyntra +
+                    '</div>' +
                     '<div class="card-body">' +
                     '<h3 class="card-name"><a href="/product.php?id=' +
                     escHomeAttr(pid) +
