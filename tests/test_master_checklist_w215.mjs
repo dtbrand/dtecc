@@ -448,4 +448,65 @@ await test('whatsapp inbox (W238): inbox_list works cleanly when ai_providers ro
     assert.equal(body.ai_status.provider_key, 'gemini');
 });
 
+// 17. Wave 239 WhatsApp automation fixes: greetings & cat:* work even with ai_kill_switch ON, bot_enabled=0 respected, webhook errors logged
+await test('whatsapp automations (W239): Hi & cat:saree reply with ai_kill_switch ON; bot_enabled=0 stays quiet', async () => {
+    const { handleWhatsAppWebhookEvents } = await import('../cloudflare/lib/routes/whatsapp.js');
+    const makeEnv = (botEnabled) => {
+        const outMsgs = [];
+        return {
+            outMsgs,
+            env: {
+                DB: {
+                    prepare(sql) {
+                        return {
+                            bind(...args) {
+                                this._args = args;
+                                return this;
+                            },
+                            async all() {
+                                if (sql.includes('GROUP BY cat')) return { results: [{ cat: 'Saree', cnt: 6, min_p: 1749 }] };
+                                if (sql.includes('FROM products')) {
+                                    return {
+                                        results: [
+                                            { id: 19, sku: 'DT-19', title: 'South Silk Saree', category_name: 'Saree', retail_price: 1999, stock_qty: 5, primary_image: '/assets/images/no-image.svg' },
+                                        ],
+                                    };
+                                }
+                                return { results: [] };
+                            },
+                            async first() {
+                                if (sql.includes('FROM wa_conversations')) {
+                                    return { id: 7, phone: '918890639215', contact_name: 'Gautam', channel_role: 'retail', bot_enabled: botEnabled, assigned_admin_id: null, status: 'open', opt_in_status: 'opted_in' };
+                                }
+                                if (sql.includes("key_name = 'ai_kill_switch'")) return { value: '1', value_text: '1' };
+                                return null;
+                            },
+                            async run() {
+                                if (sql.includes('INSERT INTO wa_messages') && this._args && this._args[1] === 'outbound') outMsgs.push(this._args);
+                                return { meta: { changes: 1, last_row_id: outMsgs.length + 1 } };
+                            },
+                        };
+                    },
+                },
+            },
+        };
+    };
+
+    const onEnv = makeEnv(1);
+    const hiEv = { entry: [{ changes: [{ value: { contacts: [{ wa_id: '918890639215', profile: { name: 'Gautam' } }], messages: [{ id: 'wamid.w239_hi', from: '918890639215', type: 'text', text: { body: 'Hi' } }] } }] }] };
+    await handleWhatsAppWebhookEvents(onEnv.env, hiEv);
+    assert.equal(onEnv.outMsgs.length, 1, 'Hi triggers welcome catalog menu even when ai_kill_switch is ON');
+
+    const catEv = { entry: [{ changes: [{ value: { contacts: [{ wa_id: '918890639215', profile: { name: 'Gautam' } }], messages: [{ id: 'wamid.w239_cat', from: '918890639215', type: 'interactive', interactive: { type: 'list_reply', list_reply: { id: 'cat:saree', title: 'Saree' } } }] } }] }] };
+    await handleWhatsAppWebhookEvents(onEnv.env, catEv);
+    assert.equal(onEnv.outMsgs.length, 3, 'Tapping cat:saree sends product carousel + quick action buttons even when ai_kill_switch is ON');
+
+    const offEnv = makeEnv(0);
+    await handleWhatsAppWebhookEvents(offEnv.env, hiEv);
+    assert.equal(offEnv.outMsgs.length, 0, 'bot_enabled=0 stays strictly quiet (fixed 0||1 bug)');
+
+    const paySrc = fs.readFileSync('cloudflare/lib/routes/payments.js', 'utf8');
+    assert.ok(!paySrc.includes('handleWhatsAppWebhookEvents(env, body).catch(() => null)'), 'webhook errors must not be silently swallowed');
+});
+
 console.log(`ALL WAVE 215 MASTER CHECKLIST TESTS PASS (${passed}/${passed})`);

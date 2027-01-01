@@ -715,8 +715,12 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
             vals.push(String(body.status));
         }
         if (Object.prototype.hasOwnProperty.call(body, 'bot_enabled')) {
+            const turnOn = Boolean(body.bot_enabled);
             sets.push('bot_enabled = ?');
-            vals.push(body.bot_enabled ? 1 : 0);
+            vals.push(turnOn ? 1 : 0);
+            if (turnOn && !body.claim_human) {
+                sets.push('assigned_admin_id = NULL', "assigned_admin_name = ''", "status = 'open'");
+            }
         }
         if (body.claim_human) {
             sets.push('assigned_admin_id = ?', 'assigned_admin_name = ?', "status = 'assigned'", 'bot_enabled = 0');
@@ -1226,6 +1230,11 @@ async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, intera
         await sendInteractiveCategoryCatalog(env, conv, { lang: detectedLang, sender_type: 'bot', is_ai_generated: true });
         return true;
     }
+    // 0b. Instant greeting automation (0-token deterministic welcome + Browse Categories menu)
+    if (/^(hi+|hey+|hello+|hlo+|namaste|namaskar|hola|good\s*(morning|afternoon|evening)|start|info|help)[!.?\s]*$/i.test(lower)) {
+        await sendInteractiveCategoryCatalog(env, conv, { lang: detectedLang, sender_type: 'bot', is_ai_generated: true });
+        return true;
+    }
 
     // 1. PDF BILL / INVOICE SEND (strictly phone/account verified!)
     if (
@@ -1597,16 +1606,17 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                     )
                         .bind(txt.slice(0, 220), now, now, Number(conv.id))
                         .run();
-                    if (
+                    const botActive =
                         !mediaType &&
-                        Number(conv.bot_enabled || 1) === 1 &&
+                        Number(conv.bot_enabled ?? 1) === 1 &&
                         !conv.assigned_admin_id &&
-                        String(conv.status || 'open') !== 'closed' &&
-                        !(await isAiKillSwitchActive(env))
-                    ) {
+                        String(conv.status || 'open') !== 'closed';
+                    if (botActive) {
                         const detectedLang = detectIndianLangFromText(txt);
+                        // Wave 239: Always run deterministic interactive menus/commands (cat:*, hi, track, bill, saree)
+                        // even if external LLM ai_kill_switch is paused.
                         const handledSmart = await tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, interactiveReplyId);
-                        if (!handledSmart) {
+                        if (!handledSmart && !(await isAiKillSwitchActive(env))) {
                             const waHistRows =
                                 (
                                     await env.DB.prepare(

@@ -522,18 +522,33 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             if (ctx && typeof ctx.waitUntil === 'function') {
                 // Return 200 OK in <80ms so Meta NEVER retries while carousel/AI replies are sending!
                 const bgTask = (async () => {
-                    await handleWhatsAppWebhookEvents(env, body).catch(() => null);
+                    let waErr = '';
+                    try {
+                        await handleWhatsAppWebhookEvents(env, body);
+                    } catch (err) {
+                        waErr = String(err?.message || err || 'unknown_wa_error').slice(0, 300);
+                        console.error('[WA Webhook BG Error]', waErr);
+                    }
+                    const logPayload = waErr
+                        ? JSON.stringify({ error: waErr, event: eventType, sample: rawText.slice(0, 1200) })
+                        : rawText.slice(0, 4000);
                     await env.DB.prepare(
-                        'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, 200, 1, ?)'
+                        'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, ?, 1, ?)'
                     )
-                        .bind(provider, eventType, rawText.slice(0, 4000))
+                        .bind(provider, eventType, waErr ? 500 : 200, logPayload)
                         .run()
                         .catch(() => null);
                 })();
                 ctx.waitUntil(bgTask);
                 return jsonResponse({ success: true, provider, received: true, queued_async: true });
             }
-            waStats = await handleWhatsAppWebhookEvents(env, body).catch(() => ({}));
+            try {
+                waStats = (await handleWhatsAppWebhookEvents(env, body)) || {};
+            } catch (err) {
+                const waErr = String(err?.message || err || 'unknown_wa_error').slice(0, 300);
+                console.error('[WA Webhook Error]', waErr);
+                waStats = { automation_error: waErr };
+            }
         }
         await env.DB.prepare(
             'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, 200, 1, ?)'
