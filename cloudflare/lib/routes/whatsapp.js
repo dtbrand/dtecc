@@ -13,6 +13,7 @@ import { buildInvoicePdfBytes } from '../invoice-pdf.js';
 import {
     detectIndianLangFromText,
     isAiKillSwitchActive,
+    resolveProviderKeyFromEnvOrRow,
     runStorefrontHelp,
 } from '../phase2-handlers.js';
 

@@ -260,7 +260,7 @@ function requireAdminJson(session, actionLabel) {
 // AI COMMAND CENTER & ROLE-SCOPED STOREFRONT HELP (/api/ai.php)
 // ============================================================================
 
-function resolveProviderKeyFromEnvOrRow(env, row) {
+export function resolveProviderKeyFromEnvOrRow(env, row) {
     const envVar = String(row?.api_key_env_var || '').trim();
     if (envVar && env?.[envVar]) {
         const ev = String(env[envVar]).trim();

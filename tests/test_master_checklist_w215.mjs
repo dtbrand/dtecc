@@ -408,4 +408,44 @@ await test('video upload speed & stability (W229/W231): 4MB chunks, zero-copy fi
     assert.equal(batchRes.filter((r) => !r.ok).length, 1, '1 failed video reported cleanly');
 });
 
+// 16. Wave 238 WhatsApp Team Inbox runtime regression guard (missing resolveProviderKeyFromEnvOrRow import)
+await test('whatsapp inbox (W238): inbox_list works cleanly when ai_providers row is enabled', async () => {
+    const { handleWhatsAppAdminRoute } = await import('../cloudflare/lib/routes/whatsapp-admin.js');
+    const env = {
+        GEMINI_API_KEY: 'test-key-placeholder-not-real',
+        DB: {
+            prepare(sql) {
+                return {
+                    bind() { return this; },
+                    async all() { return { results: [] }; },
+                    async first() {
+                        if (sql.includes('FROM ai_providers')) {
+                            return {
+                                provider_key: 'gemini',
+                                model_id: 'gemini-2.5-flash',
+                                is_enabled: 1,
+                                api_key_env_var: 'GEMINI_API_KEY',
+                                config_json: '{}',
+                                last_status: 'healthy',
+                                last_error: '',
+                                last_checked_at: '',
+                            };
+                        }
+                        return null;
+                    },
+                    async run() { return { success: true }; },
+                };
+            },
+        },
+    };
+    const session = { isAdmin: true, admin: { id: 1, name: 'Admin', email: 'admin@dt.test', role: 'super_admin' } };
+    const req = new Request('https://dt.test/api/whatsapp.php?action=inbox_list&status=all&q=');
+    const res = await handleWhatsAppAdminRoute(req, new URL(req.url), env, session, '/api/whatsapp.php', { requireAdmin: () => null });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.success, true);
+    assert.equal(body.ai_status.configured, true);
+    assert.equal(body.ai_status.provider_key, 'gemini');
+});
+
 console.log(`ALL WAVE 215 MASTER CHECKLIST TESTS PASS (${passed}/${passed})`);
